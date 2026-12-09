@@ -1,0 +1,93 @@
+---
+import Layout from "../layouts/Layout.astro";
+import Header from "../components/Header.astro";
+import Footer from "../components/Footer.astro";
+import BeforeAfter from "../components/BeforeAfter.astro";
+// import Homemain from "../components/HomeMain.astro";
+import img1 from "../assets/mountains/20261108_mountains_MKS00003.jpg";
+import img2 from "../assets/mountains/20261124_mountains_MKS00001.jpg";
+import img3 from "../assets/hills/left/20261108_hills_MKS00004.jpg";
+import img4 from "../assets/hills/left/20261124_hills_MKS00012.jpg";
+import img5 from "../assets/hills/right/20261108_hills_MKS00005.jpg";
+import img6 from "../assets/hills/right/20261124_hills_MKS00010.jpg";
+---
+
+<!-- src/pages/index.astro -->
+<Layout
+  pageTitle="High Country Hues"
+  dotColor="#ffffff"
+  faviconFile="favicon-home.svg"
+>
+  <Header activePage="home" slot="header" />
+  <div class="comparison-page-container">
+    <!-- 3. Passing the string image path configurations down as properties -->
+    <div class="slider-wrapper">
+      <BeforeAfter
+        beforeImg={img1}
+        beforeAlt="Summer"
+        afterImg={img2}
+        afterAlt="Autumn"
+      />
+    </div>
+    <div class="slider-wrapper">
+      <BeforeAfter
+        beforeImg={img3}
+        beforeAlt="Summer"
+        afterImg={img4}
+        afterAlt="Autumn"
+      />
+    </div>
+    <div class="slider-wrapper">
+      <BeforeAfter
+        beforeImg={img5}
+        beforeAlt="Summer"
+        afterImg={img6}
+        afterAlt="Autumn"
+      />
+    </div>
+  </div>
+  <Footer />
+</Layout>
+<style lang="scss">
+  @use "../styles/variables" as vars;
+
+  .comparison-page-section {
+    width: 100%;
+    // Standard margin layout pushes content below the fixed header frame safely
+    margin-top: 2rem;
+    padding: 2rem 1rem 4rem 1rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+  }
+
+  .comparison-page-container {
+    width: 100%;
+    // max-width: 1200px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin: 4rem 0;
+    // Controlled structural gap prevents layout crowding
+    gap: 2rem;
+  }
+
+  .slider-wrapper {
+    width: 100%;
+    // Math-bounded width container prevents image spillover past laptop viewport limits
+    max-width: calc(68vh * (1535 / 955));
+    margin: 0 auto;
+    aspect-ratio: 1535 / 955;
+  }
+
+  @media screen and (max-width: 768px) {
+    .comparison-page-section {
+      padding: 2rem 1rem;
+    }
+    .slider-wrapper {
+      max-width: 100%;
+    }
+  }
+</style>

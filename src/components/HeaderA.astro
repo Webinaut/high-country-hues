@@ -1,0 +1,444 @@
+---
+// src/components/Header.astro
+import hchLogo from "../assets/HCH Logo 3.svg?raw";
+
+interface Props {
+  activePage?: string;
+  description?: string;
+}
+
+const { activePage = "", description =
+  "Mountains, lakes and landscapes. The colours of nature mutate as the seasons revolve."  } = Astro.props;
+---
+
+<header class="site-header" id="site-header">
+  <div class="header-inner">
+    <div class="logo-box">
+      <a href="/" aria-label="Home" class="logo-link">
+        <Fragment set:html={hchLogo} />
+      </a>
+    </div>
+
+    <!-- Mobile Menu Toggle Button -->
+    <button class="mobile-menu-toggle" id="menu-toggle" aria-expanded="false" aria-label="Toggle navigation menu">
+      <span class="hamburger-line"></span>
+      <span class="hamburger-line"></span>
+    </button>
+
+    <nav class="menu-box" id="menu-box">
+      <ul class="nav-list">
+        <li class="nav-item" data-color="mountains">
+          <a
+            href="/mountains/"
+            class={`nav-link ${activePage === "mountains" ? "is-active" : ""}`}
+          >
+            <span class="dot-icon" aria-hidden="true"></span>Mountains
+          </a>
+        </li>
+        <li class="nav-item" data-color="hills">
+          <a
+            href="/hills/"
+            class={`nav-link ${activePage === "hills" ? "is-active" : ""}`}
+          >
+            <span class="dot-icon" aria-hidden="true"></span>Hills
+          </a>
+        </li>
+        <li class="nav-item" data-color="flora">
+          <a
+            href="/flora/"
+            class={`nav-link ${activePage === "flora" ? "is-active" : ""}`}
+          >
+            <span class="dot-icon" aria-hidden="true"></span>Flora&Fauna
+          </a>
+        </li>
+        <li class="nav-item" data-color="world">
+          <a
+            href="/world/"
+            class={`nav-link ${activePage === "world" ? "is-active" : ""}`}
+          >
+            <span class="dot-icon" aria-hidden="true"></span>World
+          </a>
+        </li>
+        <li class="nav-item text-right" data-color="about">
+          <a
+            href="/about/"
+            class={`nav-link nav-link--stack ${activePage === "about" ? "is-active" : ""}`}
+          >
+            <span class="dot-icon" aria-hidden="true"></span>About
+          </a>
+        </li>
+      </ul>
+    </nav>
+
+    <div class="description-box">
+      <p class="site-description">{description}</p>
+    </div>
+  </div>
+</header>
+
+<script>
+  const header = document.getElementById("site-header");
+  const toggleBtn = document.getElementById("menu-toggle");
+  const menuBox = document.getElementById("menu-box");
+  const scrollThreshold = 30;
+  let isTicking = false;
+
+  // Scroll handler for collapsing header
+  const handleScroll = () => {
+    if (!isTicking) {
+      window.requestAnimationFrame(() => {
+        const currentScroll =
+          window.scrollY || document.documentElement.scrollTop;
+
+        if (currentScroll > scrollThreshold) {
+          header?.classList.add("is-scrolled");
+        } else {
+          header?.classList.remove("is-scrolled");
+        }
+        isTicking = false;
+      });
+      isTicking = true;
+    }
+  };
+
+  window.addEventListener("scroll", handleScroll, { passive: true });
+  document.addEventListener("DOMContentLoaded", handleScroll);
+
+  // Mobile menu toggle handler
+  if (toggleBtn && header && menuBox) {
+    toggleBtn.addEventListener("click", () => {
+      const isOpen = header.classList.toggle("is-mobile-open");
+      toggleBtn.setAttribute("aria-expanded", isOpen.toString());
+    });
+
+    // Close menu when clicking any nav link on mobile
+    const links = menuBox.querySelectorAll(".nav-link");
+    links.forEach(link => {
+      link.addEventListener("click", () => {
+        header.classList.remove("is-mobile-open");
+        toggleBtn.setAttribute("aria-expanded", "false");
+      });
+    });
+  }
+</script>
+
+<style lang="scss">
+  @use "../styles/variables" as vars;
+  @use "../styles/mixins" as fx;
+
+  .site-header {
+    position: relative;
+    width: 100%;
+    min-height: 140px;
+    height: 140px;
+    overflow: hidden;
+    box-sizing: border-box;
+    z-index: 1000;
+  }
+
+  .header-inner {
+    display: grid;
+    grid-template-columns: repeat(12, 1fr);
+    grid-template-rows: 40px auto;
+    row-gap: 1rem;
+    column-gap: 1.5rem;
+    padding: 1.5rem 1rem;
+    height: 100%;
+    box-sizing: border-box;
+    position: relative;
+
+    &::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background-color: #ffffff;
+      border-bottom: 1px solid transparent;
+      z-index: -1;
+      transition:
+        height 0.3s cubic-bezier(0.25, 1, 0.5, 1),
+        border-bottom-color 0.3s ease;
+    }
+  }
+
+  // COLLAPSED LAYOUT HOOK
+  .site-header.is-scrolled {
+    .header-inner {
+      row-gap: 0;
+      padding-top: 0.5px;
+      padding-bottom: 0.5rem;
+
+      &::before {
+        height: 60px;
+        border-bottom-color: rgba(vars.$color-text, 0.08);
+      }
+
+      .logo-box {
+        grid-row: 1 / 2;
+        align-self: center;
+        transform: scale(0.35) translate3d(0, 0, 0);
+        transform-origin: left center;
+      }
+
+      .menu-box {
+        grid-row: 1 / 2;
+        align-self: center;
+        transform: translate3d(0, 0, 0);
+      }
+
+      .description-box {
+        grid-row: 2 / 3;
+        opacity: 0;
+        pointer-events: none;
+        transform: translate3d(0, -20px, 0);
+      }
+    }
+  }
+
+  .logo-box {
+    grid-column: 1 / 5;
+    grid-row: 1 / 3;
+    align-self: start;
+    transform-origin: left top;
+    transition: transform 0.3s cubic-bezier(0.25, 1, 0.5, 1);
+    z-index: 2;
+
+    .logo-link {
+      display: inline-block;
+      width: 100%;
+      svg {
+        display: block;
+        width: 100%;
+        height: auto;
+      }
+    }
+  }
+
+  .menu-box {
+    grid-column: 6 / 13;
+    grid-row: 1 / 2;
+    align-self: start;
+    transition: transform 0.3s cubic-bezier(0.25, 1, 0.5, 1);
+  }
+
+  .description-box {
+    grid-column: 6 / 13;
+    grid-row: 2 / 3;
+    align-self: start;
+    opacity: 1;
+    margin-top: 0.5rem;
+    max-height: 150px;
+    transition:
+      opacity 0.2s cubic-bezier(0.25, 1, 0.5, 1),
+      transform 0.3s cubic-bezier(0.25, 1, 0.5, 1);
+  }
+
+  .nav-list {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    list-style: none;
+    width: 100%;
+    padding: 0;
+    margin: 0;
+  }
+
+  .nav-item {
+    position: relative;
+    @each $key, $color in vars.$theme-colors {
+      &[data-color="#{$key}"] {
+        .dot-icon {
+          background-color: $color;
+        }
+      }
+    }
+  }
+
+  .nav-link {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    font-size: 0.85rem;
+    font-weight: 300;
+    text-transform: capitalize;
+    color: vars.$color-text;
+    text-decoration: none;
+    padding-bottom: 0.6rem;
+    transition: color 0.2s ease;
+
+    .dot-icon {
+      position: absolute;
+      bottom: -8px;
+      left: 2px;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      opacity: 0;
+      transform: scale(0);
+      transition:
+        opacity 0.2s ease,
+        transform 0.2s ease;
+    }
+
+    &:hover {
+      color: vars.$color-muted;
+      .dot-icon {
+        opacity: 1;
+        transform: scale(1.4);
+      }
+    }
+
+    &.is-active {
+      .dot-icon {
+        opacity: 1;
+        transform: scale(1.5);
+      }
+    }
+  }
+
+  .site-description {
+    font-size: 1.15rem;
+    font-weight: 300;
+    line-height: 1.45;
+    color: vars.$color-muted;
+    margin: 0;
+    padding-right: 2rem;
+  }
+
+  .mobile-menu-toggle {
+    display: none;
+    background: none;
+    border: none;
+    cursor: pointer;
+    flex-direction: column;
+    justify-content: space-between;
+    width: 24px;
+    height: 16px;
+    padding: 0;
+    z-index: 1002;
+    grid-column: 12 / 13;
+    grid-row: 1 / 2;
+    align-self: center;
+    justify-self: end;
+
+    .hamburger-line {
+      display: block;
+      width: 100%;
+      height: 2px;
+      background-color: vars.$color-text;
+      transition: transform 0.3s ease, opacity 0.3s ease;
+      transform-origin: center;
+    }
+  }
+
+  // MOBILE RESPONSIVE ADAPTATION
+  @include fx.respond-to("mobile") {
+    .site-header {
+      height: 140px;
+      min-height: 140px;
+      overflow: visible; // Allow expanded menu to display cleanly
+
+      &.is-mobile-open {
+        height: auto;
+        
+        .header-inner::before {
+          height: 100%;
+          background-color: #ffffff;
+          border-bottom: 1px solid rgba(vars.$color-text, 0.08);
+        }
+
+        .mobile-menu-toggle {
+          .hamburger-line:nth-child(1) {
+            transform: translateY(7px) rotate(45deg);
+          }
+          .hamburger-line:nth-child(2) {
+            transform: translateY(-7px) rotate(-45deg);
+          }
+        }
+
+        .menu-box {
+          display: block;
+          opacity: 1;
+          visibility: visible;
+          transform: translateY(0);
+        }
+      }
+    }
+
+    .header-inner {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+      padding: 1rem;
+      height: 100%;
+
+      &::before {
+        height: 100%;
+      }
+    }
+
+    .logo-box {
+      width: 50%;
+      transform: none !important;
+    }
+
+    .mobile-menu-toggle {
+      display: flex;
+      position: absolute;
+      top: 1.25rem;
+      right: 1.25rem;
+    }
+
+    .menu-box {
+      display: none;
+      opacity: 0;
+      visibility: hidden;
+      transform: translateY(-10px);
+      transition: all 0.3s cubic-bezier(0.25, 1, 0.5, 1);
+      padding-top: 0.5rem;
+      padding-bottom: 1rem;
+    }
+
+    .nav-list {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .nav-link {
+      font-size: 1.1rem;
+      padding-bottom: 0.2rem;
+      width: 100%;
+
+      .dot-icon {
+        display: none; // Hide floating dots in mobile drawer for clean text hierarchy
+      }
+    }
+
+    .description-box {
+      display: none; // Hide bulky description box on small screens to prioritize portfolio work
+    }
+
+    .site-header.is-scrolled {
+      height: 60px;
+      min-height: 60px;
+      overflow: hidden;
+
+      .header-inner {
+        padding-top: 0.6rem;
+        padding-bottom: 0.6rem;
+
+        &::before {
+          height: 60px;
+        }
+
+        .logo-box {
+          transform: scale(0.65) translate3d(0, 0, 0) !important;
+          transform-origin: left center;
+        }
+      }
+    }
+  }
+</style>

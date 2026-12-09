@@ -1,0 +1,284 @@
+---
+// src/components/FloraShatter.astro
+import { Image } from "astro:assets";
+import type { ImageMetadata } from "astro";
+
+interface Props {
+  images?: ImageMetadata[];
+}
+
+const imagesModules = import.meta.glob<{ default: ImageMetadata }>(
+  "../assets/birds/*.{jpg,jpeg,png,webp}",
+  { eager: true }
+);
+
+const defaultImages = Object.values(imagesModules).map((mod) => mod.default);
+const imageSources = Astro.props.images && Astro.props.images.length > 0 ? Astro.props.images : defaultImages;
+
+const serializedImages = imageSources.map((img) => (typeof img === "string" ? img : img.src));
+const width = 1535;
+const height = 955;
+---
+
+<p style="color:#ffffff">Click on image to see the next image (<span id="current-index">1</span>/{imageSources.length})</p>
+<div
+  class="shatter-gallery-box"
+  id="shatter-container"
+  data-images={JSON.stringify(serializedImages)}
+>
+  <!-- BOTTOM LAYER: Next image waiting underneath -->
+  <div class="after-layer">
+    <img
+      id="bg-image"
+      src={serializedImages[1] || serializedImages[0]}
+      alt="Flora underlying mutation"
+      width={width}
+      height={height}
+      class="destination-photo"
+      loading="eager"
+      fetchpriority="high"
+    />
+  </div>
+
+  <!-- TOP LAYER: Active canvas animation surface -->
+  <canvas id="shatter-canvas" class="shatter-canvas-surface"></canvas>
+</div>
+
+<script>
+  import Delaunator from "delaunator";
+
+  function initializeFloraCycler() {
+    const container = document.getElementById("shatter-container");
+    const canvas = document.getElementById("shatter-canvas") as HTMLCanvasElement;
+    const bgImgElement = document.getElementById("bg-image") as HTMLImageElement;
+    const counterSpan = document.getElementById("current-index");
+
+    if (!container || !canvas || !bgImgElement) return;
+
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    const imageSources: string[] = JSON.parse(container.getAttribute("data-images") || "[]");
+    if (imageSources.length === 0) return;
+
+    let currentIndex = 0;
+    let flatCoords: number[] = [];
+    let isAnimating = false;
+
+    const activeImage = new window.Image();
+
+    // Helper to draw images with "object-fit: cover" behavior on canvas
+    function drawImageCover(image: HTMLImageElement, cWidth: number, cHeight: number) {
+      const imgRatio = image.width / image.height;
+      const canvasRatio = cWidth / cHeight;
+      let renderWidth, renderHeight, offsetX, offsetY;
+
+      if (imgRatio > canvasRatio) {
+        renderHeight = cHeight;
+        renderWidth = cHeight * imgRatio;
+        offsetX = (cWidth - renderWidth) / 2;
+        offsetY = 0;
+      } else {
+        renderWidth = cWidth;
+        renderHeight = cWidth / imgRatio;
+        offsetX = 0;
+        offsetY = (cHeight - renderHeight) / 2;
+      }
+
+      ctx!.drawImage(image, offsetX, offsetY, renderWidth, renderHeight);
+    }
+
+    function loadCurrentSlide(callback?: () => void) {
+      activeImage.src = imageSources[currentIndex];
+      if (activeImage.complete) {
+        setupCanvas();
+        if (callback) callback();
+      } else {
+        activeImage.onload = () => {
+          setupCanvas();
+          if (callback) callback();
+        };
+      }
+    }
+
+    function setupCanvas() {
+      // TypeScript-safe container reference
+      const rect = container!.getBoundingClientRect();
+      canvas.width = rect.width;
+      canvas.height = rect.height;
+      ctx!.clearRect(0, 0, canvas.width, canvas.height);
+      drawImageCover(activeImage, canvas.width, canvas.height);
+      generateGridPoints();
+    }
+
+    window.addEventListener("resize", () => {
+      if (!isAnimating) setupCanvas();
+    });
+
+    function generateGridPoints() {
+      flatCoords = [];
+      const w = canvas.width;
+      const h = canvas.height;
+
+      flatCoords.push(0, 0);
+      flatCoords.push(w, 0);
+      flatCoords.push(w, h);
+      flatCoords.push(0, h);
+
+      const rows = 9;
+      const cols = 13;
+      for (let i = 1; i < rows; i++) {
+        for (let j = 1; j < cols; j++) {
+          const x = (j / cols) * w + (Math.random() - 0.5) * (w / cols) * 0.6;
+          const y = (i / rows) * h + (Math.random() - 0.5) * (h / rows) * 0.6;
+          flatCoords.push(x, y);
+        }
+      }
+    }
+
+    function executeShatterBurst() {
+      if (isAnimating) return;
+      isAnimating = true;
+
+      const delaunay = new Delaunator(flatCoords);
+      const triangleIndices = delaunay.triangles;
+      const shards: any[] = [];
+
+      for (let i = 0; i < triangleIndices.length; i += 3) {
+        const i0 = triangleIndices[i] * 2;
+        const i1 = triangleIndices[i + 1] * 2;
+        const i2 = triangleIndices[i + 2] * 2;
+
+        const p0x = flatCoords[i0];
+        const p0y = flatCoords[i0 + 1];
+        const p1x = flatCoords[i1];
+        const p1y = flatCoords[i1 + 1];
+        const p2x = flatCoords[i2];
+        const p2y = flatCoords[i2 + 1];
+
+        const centerX = (p0x + p1x + p2x) / 3;
+        const centerY = (p0y + p1y + p2y) / 3;
+
+        const vectorX = centerX - canvas.width / 2;
+        const vectorY = centerY - canvas.height / 2;
+        const distance = Math.sqrt(vectorX * vectorX + vectorY * vectorY) || 1;
+
+        shards.push({
+          p0x, p0y, p1x, p1y, p2x, p2y,
+          cx: centerX,
+          cy: centerY,
+          vx: (vectorX / distance) * (Math.random() * 4 + 3),
+          vy: (vectorY / distance) * (Math.random() * 4 + 3),
+          tx: 0,
+          ty: 0,
+          rotate: 0,
+          rotateSpeed: (Math.random() - 0.5) * 0.04,
+          scale: 1,
+          opacity: 1,
+          delay: distance * 0.4,
+        });
+      }
+
+      let startTime: number | null = null;
+
+      function renderFrame(timestamp: number) {
+        if (!startTime) startTime = timestamp;
+        const elapsed = timestamp - startTime;
+
+        ctx!.clearRect(0, 0, canvas.width, canvas.height);
+        let activeShards = 0;
+
+        for (let i = 0; i < shards.length; i++) {
+          const s = shards[i];
+
+          if (elapsed > s.delay) {
+            s.tx += s.vx;
+            s.ty += s.vy;
+            s.rotate += s.rotateSpeed;
+            s.scale -= 0.015;
+            s.opacity -= 0.015;
+          }
+
+          if (s.opacity > 0 && s.scale > 0) {
+            activeShards++;
+            ctx!.save();
+            ctx!.translate(s.cx + s.tx, s.cy + s.ty);
+            ctx!.rotate(s.rotate);
+            ctx!.scale(s.scale, s.scale);
+            ctx!.translate(-s.cx, -s.cy);
+            ctx!.globalAlpha = Math.max(0, s.opacity);
+
+            ctx!.beginPath();
+            ctx!.moveTo(s.p0x, s.p0y);
+            ctx!.lineTo(s.p1x, s.p1y);
+            ctx!.lineTo(s.p2x, s.p2y);
+            ctx!.closePath();
+            ctx!.clip();
+
+            drawImageCover(activeImage, canvas.width, canvas.height);
+            ctx!.restore();
+          }
+        }
+
+        if (activeShards > 0) {
+          requestAnimationFrame(renderFrame);
+        } else {
+          currentIndex = (currentIndex + 1) % imageSources.length;
+          if (counterSpan) counterSpan.textContent = (currentIndex + 1).toString();
+
+          loadCurrentSlide(() => {
+            const nextBgIndex = (currentIndex + 1) % imageSources.length;
+            bgImgElement.src = imageSources[nextBgIndex];
+            isAnimating = false;
+          });
+        }
+      }
+
+      requestAnimationFrame(renderFrame);
+    }
+
+    loadCurrentSlide();
+    container.addEventListener("click", executeShatterBurst);
+  }
+
+  initializeFloraCycler();
+</script>
+
+<style lang="scss">
+  .shatter-gallery-box {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1535 / 955;
+    margin: 0 auto;
+    user-select: none;
+    cursor: pointer;
+    overflow: hidden;
+    border-radius: 4px;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.06);
+  }
+
+  .after-layer {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 1;
+
+    .destination-photo {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+  }
+
+  .shatter-canvas-surface {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 2;
+  }
+</style>

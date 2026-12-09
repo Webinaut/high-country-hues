@@ -1,0 +1,39 @@
+---
+const year = new Date();
+---
+
+<div class="container-fluid">
+  <footer>
+    Website By: <a href="https://mart-i-n.com.au">Mart.I.N</a> | 2026 - <span
+      id="footer-year">{year.getFullYear()}</span
+    >
+  </footer>
+</div>
+<style lang="scss">
+  @use "../styles/variables" as vars;
+  @use "../styles/mixins" as fx;
+
+  .container-fluid {
+    height: 70px;
+    /* background-color: var(--pico-primary-background); */
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  footer {
+    /* color: var(--pico-primary-inverse); */
+    /* Centers the text content */
+    text-align: center;
+    /* Makes the font smaller */
+    font-size: 0.9rem;
+    transition: color 0.2s ease;
+    & a {
+      color: vars.$color-muted;
+      text-decoration: none;
+    }
+    & a:hover {
+      color: vars.$color-text;
+    }
+  }
+</style>

@@ -1,5 +1,5 @@
 {
-  "name": "",
+  "name": "high-country-hues",
   "type": "module",
   "version": "0.0.1",
   "engines": {
@@ -12,6 +12,16 @@
     "astro": "astro"
   },
   "dependencies": {
-    "astro": "^7.4.2"
+    "@astrojs/check": "^0.9.12",
+    "animejs": "^4.5.0",
+    "astro": "^7.4.2",
+    "delaunator": "^5.1.0",
+    "normalize.css": "^8.0.1",
+    "purecss-scss": "^2.0.5",
+    "sass": "^1.94.0",
+    "typescript": "^6.0.3"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6"
   }
 }

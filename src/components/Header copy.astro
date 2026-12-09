@@ -1,0 +1,385 @@
+---
+// src/components/Header.astro
+import hchLogo from "../assets/HCH Logo 3.svg?raw";
+
+interface Props {
+  activePage?: string;
+}
+
+const { activePage = "" } = Astro.props;
+
+const description =
+  "Mountains, lakes and landscapes. The colours of nature mutate as the seasons revolve.";
+---
+
+<header class="site-header" id="site-header">
+  <div class="header-inner">
+    <div class="logo-box">
+      <a href="/" aria-label="Home" class="logo-link">
+        <Fragment set:html={hchLogo} />
+      </a>
+    </div>
+
+    <nav class="menu-box">
+      <ul class="nav-list">
+        <li class="nav-item" data-color="mountains">
+          <a
+            href="/mountains/"
+            class={`nav-link ${activePage === "mountains" ? "is-active" : ""}`}
+          >
+            <span class="dot-icon" aria-hidden="true"></span>Mountains
+          </a>
+        </li>
+        <li class="nav-item" data-color="hills">
+          <a
+            href="/hills/"
+            class={`nav-link ${activePage === "hills" ? "is-active" : ""}`}
+          >
+            <span class="dot-icon" aria-hidden="true"></span>Hills
+          </a>
+        </li>
+        <li class="nav-item" data-color="flora">
+          <a
+            href="/flora/"
+            class={`nav-link ${activePage === "flora" ? "is-active" : ""}`}
+          >
+            <span class="dot-icon" aria-hidden="true"></span>Flora&Fauna
+          </a>
+        </li>
+        <li class="nav-item" data-color="travel">
+          <a
+            href="/travel/"
+            class={`nav-link ${activePage === "travel" ? "is-active" : ""}`}
+          >
+            <span class="dot-icon" aria-hidden="true"></span>Travel
+          </a>
+        </li>
+        <li class="nav-item text-right" data-color="about">
+          <a
+            href="#about"
+            class={`nav-link nav-link--stack ${activePage === "about" ? "is-active" : ""}`}
+          >
+            <span class="dot-icon" aria-hidden="true"></span>About
+          </a>
+        </li>
+      </ul>
+    </nav>
+
+    <div class="description-box">
+      <p class="site-description">{description}</p>
+    </div>
+  </div>
+</header>
+
+<script>
+  const header = document.getElementById("site-header");
+  const scrollThreshold = 30;
+  let isTicking = false;
+
+  const handleScroll = () => {
+    if (!isTicking) {
+      window.requestAnimationFrame(() => {
+        const currentScroll =
+          window.scrollY || document.documentElement.scrollTop;
+
+        if (currentScroll > scrollThreshold) {
+          header?.classList.add("is-scrolled");
+        } else {
+          header?.classList.remove("is-scrolled");
+        }
+        isTicking = false;
+      });
+      isTicking = true;
+    }
+  };
+
+  window.addEventListener("scroll", handleScroll, { passive: true });
+  document.addEventListener("DOMContentLoaded", handleScroll);
+</script>
+
+<style lang="scss">
+  @use "../styles/variables" as vars;
+  @use "../styles/mixins" as fx;
+
+  #header-sentinel {
+    position: absolute;
+    top: 25px;
+    left: 0;
+    width: 100%;
+    height: 1px;
+    pointer-events: none;
+    z-index: -1;
+  }
+
+  .site-header {
+    position: relative; // Relies on Layout.astro's .global-header-wrapper to stay sticky
+    width: 100%;
+
+    // Immutable structural footprint prevents document height shifts and scrolling bounces
+    min-height: 140px;
+    height: 140px;
+    overflow: hidden;
+    box-sizing: border-box;
+  }
+
+  .header-inner {
+    display: grid;
+    grid-template-columns: repeat(12, 1fr);
+    grid-template-rows: 40px auto;
+    row-gap: 1rem;
+    column-gap: 1.5rem;
+    padding: 1.5rem 1rem;
+    height: 100%;
+    box-sizing: border-box;
+    position: relative;
+
+    // Visual background panel layer isolates aesthetic animations from the main page body flow
+    &::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background-color: #ffffff;
+      border-bottom: 1px solid transparent;
+      z-index: -1;
+      transition:
+        height 0.3s cubic-bezier(0.25, 1, 0.5, 1),
+        border-bottom-color 0.3s ease;
+    }
+  }
+
+  // COLLAPSED LAYOUT HOOK (0.5rem Padding Configuration)
+  .site-header.is-scrolled {
+    .header-inner {
+      row-gap: 0;
+      padding-top: 0.5rem; // Tight vertical alignment headroom
+      padding-bottom: 0.5rem;
+
+      &::before {
+        height: 60px; // Background panel shrinks cleanly around the single row
+        border-bottom-color: rgba(vars.$color-text, 0.08);
+      }
+
+      .logo-box {
+        grid-row: 1 / 2;
+        align-self: center; // Centers logo perfectly on the shared axis path
+        transform: scale(0.35) translate3d(0, 0, 0);
+        transform-origin: left center;
+      }
+
+      .menu-box {
+        grid-row: 1 / 2;
+        align-self: center; // Locks navigation links level with the scaled logo
+        transform: translate3d(0, 0, 0);
+      }
+
+      .description-box {
+        grid-row: 2 / 3;
+        opacity: 0;
+        pointer-events: none;
+        transform: translate3d(0, -20px, 0);
+      }
+    }
+  }
+
+  .logo-box {
+    grid-column: 1 / 5;
+    grid-row: 1 / 3;
+    align-self: start;
+    transform-origin: left top;
+    transition: transform 0.3s cubic-bezier(0.25, 1, 0.5, 1);
+
+    .logo-link {
+      display: inline-block;
+      width: 100%;
+      svg {
+        display: block;
+        width: 100%;
+        height: auto;
+      }
+    }
+  }
+
+  .menu-box {
+    grid-column: 6 / 13;
+    grid-row: 1 / 2;
+    align-self: start;
+    transition: transform 0.3s cubic-bezier(0.25, 1, 0.5, 1);
+  }
+
+  .description-box {
+    grid-column: 6 / 13;
+    grid-row: 2 / 3;
+    align-self: start;
+    opacity: 1;
+    margin-top: 0.5rem;
+    max-height: 150px;
+    transition:
+      opacity 0.2s cubic-bezier(0.25, 1, 0.5, 1),
+      transform 0.3s cubic-bezier(0.25, 1, 0.5, 1);
+  }
+
+  .nav-list {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    list-style: none;
+    width: 100%;
+    padding: 0;
+    margin: 0;
+  }
+
+  .nav-item {
+    position: relative;
+    @each $key, $color in vars.$theme-colors {
+      &[data-color="#{$key}"] {
+        .dot-icon {
+          background-color: $color;
+        }
+      }
+    }
+  }
+
+  .nav-link {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    font-size: 0.85rem;
+    font-weight: 300;
+    text-transform: capitalize;
+    color: vars.$color-text;
+    text-decoration: none;
+    padding-bottom: 0.6rem;
+    transition: color 0.2s ease;
+
+    .dot-icon {
+      position: absolute;
+      bottom: -8px;
+      left: 2px;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      opacity: 0;
+      transform: scale(0);
+      transition:
+        opacity 0.2s ease,
+        transform 0.2s ease;
+    }
+
+    &:hover {
+      color: vars.$color-muted;
+      .dot-icon {
+        opacity: 1;
+        transform: scale(1.4);
+      }
+    }
+
+    &.is-active {
+      .dot-icon {
+        opacity: 1;
+        transform: scale(1.5);
+      }
+    }
+  }
+
+  .site-description {
+    font-size: 1.15rem;
+    font-weight: 300;
+    line-height: 1.45;
+    color: vars.$color-muted;
+    margin: 0;
+    padding-right: 2rem;
+  }
+
+  @include fx.respond-to("mobile") {
+    .site-header {
+      // THE MOBILE STRUCTURAL STABILIZER:
+      // Hard-locking the outer height container prevents the page layout from collapsing
+      // or shifting when scrolling starts, ending the mobile flicker loop instantly!
+      height: 175px;
+      min-height: 175px;
+      overflow: hidden;
+    }
+
+    .header-inner {
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+      padding: 1rem;
+      height: 100%;
+      box-sizing: border-box;
+      position: relative;
+
+      // Enable the visual pseudo-layer background on mobile so it can shrink independently
+      &::before {
+        display: block !important;
+        content: "";
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background-color: #ffffff;
+        border-bottom: 1px solid transparent;
+        z-index: -1;
+        transition:
+          height 0.3s cubic-bezier(0.25, 1, 0.5, 1),
+          border-bottom-color 0.3s ease;
+      }
+    }
+
+    // MOBILE SCROLL STATE CONFIGURATION
+    .site-header.is-scrolled {
+      background-color: transparent !important; // Let the pseudo-element handle the background color card
+      border-bottom-color: transparent;
+
+      .header-inner {
+        gap: 0.5rem;
+        padding-top: 0.6rem;
+        padding-bottom: 0.6rem;
+
+        // 1. THE HEIGHT REDUCTION: Only the background card shrinks, hugging the elements tightly
+        &::before {
+          height: 100px;
+          border-bottom-color: rgba(vars.$color-text, 0.08);
+        }
+
+        // 2. FINE TUNED ALIGNMENTS: Keeps the logo inside the shrunken 100px background strip
+        .logo-box {
+          transform: scale(0.7) translate3d(0, 0, 0);
+          align-self: flex-start;
+          transform-origin: left center;
+        }
+
+        .menu-box {
+          transform: translate3d(0, -2px, 0);
+        }
+
+        // 3. Fades out text description instantly so it never overflows past the 100px mobile bar
+        .description-box {
+          opacity: 0;
+          pointer-events: none;
+          transform: translate3d(0, -10px, 0);
+        }
+      }
+    }
+
+    .nav-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1rem;
+    }
+
+    .nav-item.text-right {
+      text-align: left;
+      align-items: flex-start;
+    }
+
+    .site-description {
+      padding-right: 0;
+      font-size: 1.05rem;
+    }
+  }
+</style>

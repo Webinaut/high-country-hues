@@ -1,0 +1,90 @@
+---
+// src/pages/compare.astro
+import Layout from "../layouts/Layout.astro";
+import Header from "../components/Header.astro";
+import Footer from "../components/Footer.astro";
+import BeforeAfter from "../components/BeforeAfter.astro";
+
+import { Image } from "astro:assets";
+
+// Import local images from your project asset structure
+import img1 from "../assets/homeimages/MKS00255.jpg";
+import img2 from "../assets/homeimages/MKS00151.jpg";
+const pageDesc = "The hills are alive. And they flow with the seasons.";
+---
+
+<Layout
+  pageTitle="Hills — High Country Hues"
+description={pageDesc}
+  dotColor="#d97742"
+  faviconFile="favicon-hills.svg"
+>
+  <!-- Active tab highlights under flora color parameter -->
+  <Header activePage="hills" description={pageDesc} slot="header"  />
+
+  <main class="comparison-page-section">
+    <div class="comparison-page-container">
+      <!-- 3. Passing the string image path configurations down as properties -->
+      <div class="slider-wrapper">
+        <BeforeAfter
+          beforeImg={img1}
+          beforeAlt="Summer"
+          afterImg={img2}
+          afterAlt="Autumn"
+        />
+      </div>
+      <div class="slider-wrapper">
+        <BeforeAfter
+          beforeImg={img1}
+          beforeAlt="Summer"
+          afterImg={img2}
+          afterAlt="Autumn"
+        />
+      </div>
+    </div>
+  </main>
+  <Footer slot="footer" />
+</Layout>
+
+<style lang="scss">
+  @use "../styles/variables" as vars;
+
+  .comparison-page-section {
+    width: 100%;
+    // Standard margin layout pushes content below the fixed header frame safely
+    margin-top: 2rem;
+    padding: 2rem 1rem 4rem 1rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+  }
+
+  .comparison-page-container {
+    width: 100%;
+    max-width: 1200px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    // Controlled structural gap prevents layout crowding
+    gap: 2rem;
+  }
+
+  .slider-wrapper {
+    width: 100%;
+    // Math-bounded width container prevents image spillover past laptop viewport limits
+    max-width: calc(68vh * (1535 / 955));
+    margin: 0 auto;
+    aspect-ratio: 1535 / 955;
+  }
+
+  @media screen and (max-width: 768px) {
+    .comparison-page-section {
+      padding: 2rem 1rem;
+    }
+    .slider-wrapper {
+      max-width: 100%;
+    }
+  }
+</style>

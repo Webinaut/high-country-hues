@@ -1,0 +1,100 @@
+---
+// src/pages/flora.astro
+import type { ImageMetadata } from "astro";
+import { getImage } from "astro:assets";
+import Layout from "../layouts/Layout.astro";
+import Header from "../components/Header.astro";
+import Footer from "../components/Footer.astro";
+import FloraShatter from "../components/FloraShatter.astro";
+
+const pageDesc =
+  "Plants, flowers, foliage, birds and animals - mutating with the changing seasons.";
+const MAX_PER_CATEGORY = 99; // Adjust as needed; set to Infinity or remove .slice() for all
+
+const allFloraModules = import.meta.glob<{ default: ImageMetadata }>(
+  "../assets/flora/**/*.{jpg,JPG,jpeg,JPEG,png,PNG,webp,WEBP}",
+);
+
+async function getCategoryUrls(category: string): Promise<string[]> {
+  const targetSubfolder = `/flora/${category.toLowerCase()}/`;
+  const matchedEntries = Object.entries(allFloraModules)
+    .filter(([path]) => path.toLowerCase().includes(targetSubfolder))
+    .sort(([a], [b]) => a.localeCompare(b))
+    .slice(0, MAX_PER_CATEGORY);
+
+  const urls: string[] = [];
+  for (const [, loader] of matchedEntries) {
+    const mod = await loader();
+    const img = mod.default;
+
+    if (import.meta.env.PROD) {
+      const optimized = await getImage({
+        src: img,
+        width: 1535,
+        format: "webp",
+        quality: 80,
+      });
+      urls.push(optimized.src);
+    } else {
+      urls.push(img.src);
+    }
+  }
+
+  return urls;
+}
+
+const birdImages = await getCategoryUrls("birds");
+const flowerImages = await getCategoryUrls("flowers");
+const animalImages = await getCategoryUrls("animals");
+const plantImages = await getCategoryUrls("plants");
+---
+
+<Layout
+  pageTitle="Flora & Fauna — High Country Hues"
+  description={pageDesc}
+  dotColor="#3b6978"
+  faviconFile="favicon-flora.svg"
+>
+  <Header activePage="flora" description={pageDesc} slot="header" />
+
+  <main class="flora-page-section">
+    <div class="flora-page-grid">
+      <FloraShatter imageUrls={birdImages} title="birds" align="right" />
+      <FloraShatter imageUrls={flowerImages} title="flowers" align="left" />
+      <FloraShatter imageUrls={animalImages} title="animals" align="right" />
+      <FloraShatter imageUrls={plantImages} title="plants" align="left" />
+    </div>
+  </main>
+</Layout>
+<Footer />
+
+<style lang="scss">
+  @use "../styles/variables" as vars;
+  @use "../styles/mixins" as fx;
+
+  .flora-page-section {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 2rem;
+    // padding-top: 2rem;
+    margin-top: 2rem;
+  }
+
+  .flora-page-grid {
+    box-sizing: border-box;
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    row-gap: 6rem;
+    column-gap: 1.5rem;
+    width: 100%;
+    min-width: 0;
+  }
+
+  @include fx.respond-to("mobile") {
+    .flora-page-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 3.5rem;
+    }
+  }
+</style>

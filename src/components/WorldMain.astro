@@ -1,0 +1,434 @@
+---
+// src/components/WorldMain.astro
+import { Image } from "astro:assets";
+import type { ImageMetadata } from "astro";
+
+interface PhotoSlot {
+  /** Path relative to src/assets/world/, e.g. "belgium2019/MKS000209.jpg" */
+  file: string;
+  alt: string;
+  /** Desktop width (e.g. "50%", "34%"). Defaults to equal share of the row. */
+  width?: string;
+  /** Optional caption rendered beneath this specific photo on desktop, and as a masonry tile on mobile */
+  captiontitle?: string;
+  captiontext?: string;
+}
+
+interface GalleryRow {
+  id: string;
+  /** "full" = edge-to-edge | "left" = gap on right | "right" = gap on left */
+  align: "full" | "left" | "right";
+  photos: PhotoSlot[];
+}
+
+// 1. CURATE YOUR ROWS, PHOTO PICKS, ALIGNMENT & CAPTIONS HERE
+const galleryRows: GalleryRow[] = [
+  {
+    id: "bruges",
+    align: "full",
+    photos: [
+      {
+        file: "bruges/carriage.jpg",
+        alt: "Carriage",
+        width: "40%",
+      },
+      {
+        file: "bruges/swans.jpg",
+        alt: "Swans",
+        width: "27%",
+        captiontitle: "Belgium-Bruges",
+        captiontext: "Carriage · Swans · Canal",
+      },
+      {
+        file: "bruges/canal.jpg",
+        alt: "Canal",
+        width: "33%",
+      },
+    ],
+  },
+  {
+    id: "netherlands-germany",
+    align: "left",
+    photos: [
+      {
+        file: "netherlands-germany/eindhoven.jpg",
+        alt: "Eindhoven",
+        width: "38%",
+        captiontitle: "Netherlands & Germany",
+        captiontext: "Eindhoven · Berlin-Tiergarten",
+      },
+      {
+        file: "netherlands-germany/tiergarten.jpg",
+        alt: "Tiergarten",
+        width: "46%",
+      },
+    ],
+  },
+  {
+    id: "fiji",
+    align: "full",
+    photos: [
+      {
+        file: "fiji/orchid.jpg",
+        alt: "Orchid",
+        width: "30%",
+      },
+      {
+        file: "fiji/southseaisland.jpg",
+        alt: "South Sea Island",
+        width: "40%",
+        captiontitle: "Fiji",
+        captiontext:
+          "Garden of the Sleeping Giant · South Sea Island · Tropical Fish",
+      },
+      {
+        file: "fiji/fish.jpg",
+        alt: "Tropical Fish",
+        width: "30%",
+      },
+    ],
+  },
+  {
+    id: "mauritius-1",
+    align: "right",
+    photos: [
+      {
+        file: "mauritius/sunset.jpg",
+        alt: "Sunset",
+        width: "46%",
+      },
+      {
+        file: "mauritius/cannonier.jpg",
+        alt: "Cannonier",
+        width: "40%",
+        captiontitle: "Mauritius",
+        captiontext: "Sunset · Cannonier",
+      },
+    ],
+  },
+  {
+    id: "nz-south-1",
+    align: "full",
+    photos: [
+      {
+        file: "newzealand-south-island/franzjosefglacier.jpg",
+        alt: "Franz Josef Glacier",
+        width: "35%",
+      },
+      {
+        file: "newzealand-south-island/hokatikagorge.jpg",
+        alt: "Hokatika Gorge",
+        width: "38%",
+        captiontitle: "New Zealand South Island",
+        captiontext: "Franz Josef Glacier · Hokatika Gorge · Milford Sound",
+      },
+      {
+        file: "newzealand-south-island/milfordsound.jpg",
+        alt: "Milford Sound",
+        width: "27%",
+      },
+    ],
+  },
+  {
+    id: "nz-north",
+    align: "left",
+    photos: [
+      {
+        file: "newzealand-north-island/huka.jpg",
+        alt: "Tongariro volcanic ridge",
+        width: "50%",
+        captiontitle: "New Zealand North Island",
+        captiontext: "Huka Falls · Orakei Korako Thermal Park",
+      },
+      {
+        file: "newzealand-north-island/orakei.jpg",
+        alt: "Orakei Korako Thermal Park",
+        width: "28%",
+      },
+    ],
+  },
+  {
+    id: "portugal-1",
+    align: "full",
+    photos: [
+      {
+        file: "portugal/douro.jpg",
+        alt: "Douro",
+        width: "40%",
+      },
+      {
+        file: "portugal/porto.jpg",
+        alt: "Porto",
+        width: "24%",
+        captiontitle: "Portugal",
+        captiontext: "Douro · Porto · Almada",
+      },
+      {
+        file: "portugal/almada.jpg",
+        alt: "Almada",
+        width: "36%",
+      },
+    ],
+  },
+  {
+    id: "scandinavia-1",
+    align: "right",
+    photos: [
+      {
+        file: "scandinavia/sigtuna.jpg",
+        alt: "Oslo-Sigtuna",
+        width: "50%",
+      },
+      {
+        file: "scandinavia/bergen.jpg",
+        alt: "Bergen",
+        width: "50%",
+        captiontitle: "Scandinavia",
+        captiontext: "Oslo-Sigtuna · Bergen",
+      },
+    ],
+  },
+];
+
+// Eagerly load all world images and index by "folder/filename"
+const imagesModules = import.meta.glob<{ default: ImageMetadata }>(
+  "../assets/world/**/*.{jpg,JPG,jpeg,JPEG,png,PNG,webp,WEBP}",
+  { eager: true },
+);
+
+const imageLookup = new Map<string, ImageMetadata>();
+for (const [filePath, mod] of Object.entries(imagesModules)) {
+  const match = filePath.match(/(?:^|\.\.|\/)assets\/world\/(.+)$/);
+  if (match) {
+    imageLookup.set(match[1], mod.default);
+  }
+}
+
+interface ResolvedPhoto extends PhotoSlot {
+  metadata: ImageMetadata;
+}
+
+interface ResolvedRow {
+  id: string;
+  align: "full" | "left" | "right";
+  photos: ResolvedPhoto[];
+}
+
+const resolvedRows: ResolvedRow[] = galleryRows
+  .map((row) => {
+    const photos = row.photos
+      .map((slot) => {
+        const metadata = imageLookup.get(slot.file);
+        if (!metadata) {
+          console.warn(`[WorldMain] Image not found: ${slot.file}`);
+          return null;
+        }
+        return { ...slot, metadata };
+      })
+      .filter((item): item is ResolvedPhoto => item !== null);
+
+    return {
+      id: row.id,
+      align: row.align,
+      photos,
+    };
+  })
+  .filter((row) => row.photos.length > 0);
+
+let globalIndex = 0;
+---
+
+<main class="world-section">
+  <div class="world-container">
+    <div class="editorial-feed">
+      {resolvedRows.map((row) => {
+        const defaultDesktopWidth = `${100 / row.photos.length}%`;
+
+        return (
+          <section
+            class:list={["gallery-row", `align-${row.align}`]}
+            data-row={row.id}
+          >
+            {row.photos.map((photo) => {
+              const index = globalIndex++;
+              const cardWidth = photo.width ?? defaultDesktopWidth;
+
+              return (
+                <article
+                  class="editorial-card"
+                  style={`--card-width: ${cardWidth};`}
+                >
+                  <div class="image-frame">
+                    <Image
+                      src={photo.metadata}
+                      alt={photo.alt}
+                      width={photo.metadata.width}
+                      height={photo.metadata.height}
+                      class="editorial-photo"
+                      loading={index < 3 ? "eager" : "lazy"}
+                    />
+                  </div>
+
+                  {photo.captiontitle && (
+                    <div class="caption-box">
+                      <h3 class="caption title">{photo.captiontitle}</h3>
+                      <p class="caption text">{photo.captiontext}</p>
+                    </div>
+                  )}
+                </article>
+              );
+            })}
+          </section>
+        );
+      })}
+    </div>
+  </div>
+</main>
+
+<style lang="scss">
+  @use "../styles/variables" as vars;
+
+  .world-section {
+    width: 100%;
+    padding: 4rem 0 8rem;
+    margin: 2rem 0 0;
+    box-sizing: border-box;
+  }
+
+  .world-container {
+    width: 100%;
+    margin: 0;
+    padding: 0;
+  }
+
+  // Stack country groups vertically with clear separation on both mobile and desktop
+  .editorial-feed {
+    display: flex;
+    flex-direction: column;
+    gap: 3.5rem;
+    width: 100%;
+    box-sizing: border-box;
+
+    @media (min-width: 768px) {
+      gap: 6.5rem;
+    }
+  }
+
+  // MOBILE (< 768px): Each country group is its own isolated 2-column masonry container
+  .gallery-row {
+    display: block;
+    column-count: 2;
+    column-gap: 0.5rem;
+    padding: 0 0.5rem;
+    width: 100%;
+    box-sizing: border-box;
+
+    // Dissolve .editorial-card on mobile so images and the caption box pack independently into the 2-column masonry
+    .editorial-card {
+      display: contents;
+    }
+
+    .image-frame,
+    .caption-box {
+      display: inline-block;
+      width: 100%;
+      margin: 0 0 0.5rem;
+      break-inside: avoid;
+      page-break-inside: avoid;
+      vertical-align: top;
+    }
+
+    // DESKTOP (>= 768px): Edge-to-edge staggered flex rows with left/right/full alignment
+    @media (min-width: 768px) {
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      column-count: unset;
+      column-gap: unset;
+      gap: 0;
+      padding: 0;
+
+      &.align-full,
+      &.align-left {
+        justify-content: flex-start;
+      }
+
+      &.align-right {
+        justify-content: flex-end;
+      }
+
+      .editorial-card {
+        display: flex;
+        flex-direction: column;
+        flex: 0 0 var(--card-width);
+        width: var(--card-width);
+        max-width: var(--card-width);
+        margin: 0;
+        padding: 0;
+      }
+
+      .image-frame,
+      .caption-box {
+        display: block;
+        margin: 0;
+        break-inside: auto;
+      }
+    }
+  }
+
+  .image-frame {
+    width: 100%;
+    padding: 0;
+    overflow: hidden;
+  }
+
+  .editorial-photo {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  .caption-box {
+    width: 100%;
+    padding: 0.9rem 0.75rem;
+    box-sizing: border-box;
+    background-color: vars.$color-bg;
+    border: 1px solid rgba(vars.$color-text, 0.08);
+
+    @media (min-width: 768px) {
+      padding: 0.85rem 1rem;
+      border: none;
+    }
+  }
+
+  .caption {
+    display: block;
+    margin: 0;
+    line-height: 1.4;
+    letter-spacing: 0.04em;
+    text-align: left;
+
+    &.title {
+      font-size: 0.85rem;
+      font-weight: 500;
+      color: vars.$color-text;
+      margin-bottom: 0.25rem;
+    }
+
+    &.text {
+      font-size: 0.78rem;
+      font-weight: 300;
+      color: vars.$color-muted;
+    }
+
+    @media (min-width: 768px) {
+      &.title {
+        font-size: 0.9rem;
+      }
+
+      &.text {
+        font-size: 0.85rem;
+      }
+    }
+  }
+</style>

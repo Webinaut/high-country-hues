@@ -1,0 +1,50 @@
+---
+// src/pages/flora.astro
+import Layout from "../layouts/Layout.astro";
+import Header from "../components/Header.astro";
+import Footer from "../components/Footer.astro";
+import FloraShatter from "../components/FloraShatter.astro";
+import BirdShatter from "../components/BirdShatter.astro";
+
+const pageDesc = "Plants, flowers, foliage, birds and animals - mutating with the changing seasons.";
+---
+
+<Layout
+  pageTitle="Flora & Fauna — High Country Hues"
+  description={pageDesc}
+  dotColor="#3b6978"
+  faviconFile="favicon-flora.svg"
+>
+  <Header activePage="flora" description={pageDesc} slot="header" />
+
+  <main class="flora-section">
+    <div class="shatter-wrapper">
+      <BirdShatter />
+    </div>
+    <div class="shatter-wrapper">
+      <FloraShatter />
+    </div>
+  </main>
+</Layout>
+<Footer />
+<style lang="scss">
+  .flora-section {
+    width: 100%;
+    padding: 2rem 1rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    margin-top: 2rem;
+  }
+
+  .shatter-wrapper {
+    width: 60%;
+    max-width: 1000px;
+    margin: 0 auto;
+  }
+  @media (max-width: 768px) {
+    .shatter-wrapper {
+      width: 100%;
+    }
+  }
+</style>

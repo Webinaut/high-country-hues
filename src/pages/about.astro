@@ -1,0 +1,19 @@
+---
+import Layout from "../layouts/Layout.astro";
+import Header from "../components/Header.astro";
+import Footer from "../components/Footer.astro";
+import Aboutmain from "../components/AboutMain.astro";
+const pageDesc = "The inspiration for the High Country Hues website and the story behind the project.";
+---
+
+<!-- src/pages/index.astro -->
+<Layout
+  pageTitle="About - High Country Hues"
+  description={pageDesc}
+  dotColor="#6b7280"
+  faviconFile="favicon-about.svg"
+>
+  <Header activePage="about" description={pageDesc} slot="header" />
+  <Aboutmain />
+  <Footer />
+</Layout>

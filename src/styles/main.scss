@@ -1,0 +1,47 @@
+// 1. Core Framework Configurations
+@use "variables";
+@use "mixins";
+
+// 3. Load Selected Pure CSS Framework Modules
+@use "purecss-scss/src/purecss/base";
+@use "purecss-scss/src/purecss/grids";
+@use "purecss-scss/src/purecss/grids-responsive";
+// @use "purecss-scss/src/purecss/menus";
+
+// 2. Load Local Custom Assets Engine
+@font-face {
+  font-family: "Ivory Mono LL";
+  // Navigates up from src/styles/ to find src/assets/fonts/
+  src: url("../assets/fonts/IvoryMonoLLWeb-Light.woff2") format("woff2");
+  font-weight: 300;
+  font-style: normal;
+  font-display: swap;
+}
+
+// 4. Base Structural Normalization
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  // background-color: variables.$color-bg;
+  color: variables.$color-text;
+  font-family: variables.$font-sans; // Pulls from our updated variable stack
+  -webkit-font-smoothing: antialiased;
+  padding: variables.$space-global;
+
+  @include mixins.respond-to("mobile") {
+    padding: variables.$space-global-mobile;
+  }
+}
+// Append or merge this directly into your existing body rules in main.scss
+
+body {
+  // Your existing styles (padding, font-family, color normalization, etc.)
+
+  // Dynamic page background connection rule
+  background-color: var(--page-color, #1a1a1a);
+  transition: background-color 0.3s ease;
+}

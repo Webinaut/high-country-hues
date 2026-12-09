@@ -1,0 +1,115 @@
+---
+// src/components/MountainsMain.astro
+import { Image } from "astro:assets";
+
+// Import local images from your project asset structure
+import img1 from "../assets/homeimages/MKS00255.jpg";
+import img2 from "../assets/homeimages/MKS00151.jpg";
+import img3 from "../assets/homeimages/MKS00221.jpg";
+import img4 from "../assets/homeimages/MKS00335.jpg";
+
+const framedImages = [
+  {
+    src: img1,
+    alt: "slide1",
+    width: 1535,
+    height: 955,
+    class: "slider__slide",
+  },
+  {
+    src: img2,
+    alt: "slide2",
+    width: 1535,
+    height: 955,
+    class: "slider__slide",
+  },
+];
+---
+
+<main class="mountain-page-section">
+  <div class="mountain-page-container">
+    <div class="slider">
+      {
+        framedImages.map((image) => (
+          <Image
+            src={image.src}
+            alt={image.alt}
+            width={image.width}
+            height={image.height}
+            class={image.class}
+          />
+        ))
+      }
+    </div>
+  </div>
+</main>
+
+<style lang="scss">
+  @use "../styles/variables" as vars;
+  @use "../styles/mixins" as fx;
+
+  .mountain-page-section {
+    width: 100%;
+    // 1. FIXED: Creating padding zones instead of dynamic vh heights blocks layout resize loops
+    padding: 6rem 1rem 12rem 1rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+  }
+
+  .mountain-page-container {
+    width: 100%;
+    max-width: 1200px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+
+  .slider {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1535 / 955;
+    max-width: 85%;
+    // Keep max-height bound safely to fit small laptop view profiles cleanly
+    max-height: 70vh;
+    margin: 0 auto;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+
+    &__slide {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      opacity: 0;
+      transform: translate3d(0, 0, 0);
+      backface-visibility: hidden;
+      will-change: opacity;
+    }
+  }
+</style>
+
+<script>
+  import { animate, stagger } from "animejs";
+
+  function animateImagesSequentially() {
+    animate(".slider__slide", {
+      opacity: [0, 1],
+      duration: 800,
+      delay: stagger(3000, { start: 100 }),
+      easing: "easeInOutQuad",
+      loop: true,
+      direction: "alternate",
+      loopDelay: 3500,
+    });
+  }
+
+  // Clean initialization guard
+  document.addEventListener("DOMContentLoaded", () => {
+    animateImagesSequentially();
+  });
+</script>

@@ -1,0 +1,129 @@
+---
+// src/components/AboutMain.astro
+import { Image } from "astro:assets";
+
+// Import local images from your project asset structure
+import img1 from "../assets/aboutimages/MS-season-spring.svg";
+import img2 from "../assets/aboutimages/MS-season-summer.svg";
+import img3 from "../assets/aboutimages/MS-season-autumn.svg";
+import img4 from "../assets/aboutimages/MS-season-winter.svg";
+const martImages = [
+  {
+    src: img1,
+    alt: "Spring",
+    width: 1535,
+    height: 955,
+    class: "pure-img slider__slide",
+  },
+  {
+    src: img2,
+    alt: "Summer",
+    width: 1535,
+    height: 955,
+    class: "pure-img slider__slide",
+  },
+  {
+    src: img3,
+    alt: "Autumn",
+    width: 1535,
+    height: 955,
+    class: "pure-img slider__slide",
+  },
+  {
+    src: img4,
+    alt: "Winter",
+    width: 1535,
+    height: 955,
+    class: "pure-img slider__slide",
+  },
+  
+];
+---
+
+<main class="about-page-section">
+    <div class="pure-g container">
+    <div class="pure-u-lg-1-2 pure-u-sm-1-1 about-content"><h2>About This Project</h2>
+      <p>Far far away, behind the word mountains, far from the countries Vokalia and Consonantia, there live the blind texts. Separated they live in Bookmarksgrove right at the coast of the Semantics, a large language ocean. A small river named Duden flows by their place and supplies it with the necessary regelialia. It is a paradisematic country, in which roasted parts of sentences fly into your mouth. Even the all-powerful Pointing has no control about the blind texts it is an almost unorthographic life One day however a small line of blind text by the name of Lorem Ipsum decided to leave for the far World of Grammar. The Big Oxmox advised her not to do so, because there were thousands of bad Commas, wild Question Marks and devious Semikoli, but the Little Blind Text didn’t listen. She packed her seven versalia, put her initial into the belt and made herself on the way. When she reached the first hills of the Italic Mountains, she had a last view back on the skyline of her hometown Bookmarksgrove, the headline of Alphabet Village and the subline of her own road, the Line Lane. Pityful a rethoric question ran over her cheek, then she continued her way.</p></div>
+  <div class="pure-u-lg-1-2 pure-u-sm-1-1 slider">
+      {
+        martImages.map((image) => (
+          <Image
+            src={image.src}
+            alt={image.alt}
+            width={image.width}
+            height={image.height}
+            class={image.class}
+          />
+        ))
+      }
+    </div>
+  </div>
+    </main>
+
+<style lang="scss">
+  @use "../styles/variables" as vars;
+  @use "../styles/mixins" as fx;
+
+  .about-page-section {
+    width: 100%;
+    padding: 1rem;
+    margin-top: 2rem;
+  }
+.container {
+  background-color: vars.$color-bg;
+  padding: 1rem;
+  display: flex;
+}
+ .slider {
+    position: relative;
+    width: 50%;
+    aspect-ratio: 1535 / 955;
+    max-width: 85%;
+    max-height: 70vh;
+    margin: 0 auto;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+
+    &__slide {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      opacity: 0;
+      transform: translate3d(0, 0, 0);
+      backface-visibility: hidden;
+      will-change: opacity;
+    }
+  }
+.about-content {
+  padding: 1rem;
+}
+.pure-img {
+  padding: 2rem;
+  width: 100%;
+  height: auto;
+  object-fit: cover;
+  justify-content: center;
+}
+</style>
+<script>
+  import {  animate, stagger } from "animejs";
+ 
+  function animateImagesSequentially() {
+    animate(".slider__slide", {
+      // Select all images
+      opacity: [0, 1], // Animate from opacity 0 to 1
+      duration: 800, // Duration of each individual fade in (ms)
+      delay: stagger(3000, { start: 100 }),
+      easing: "easeInOutQuad",
+      loop: true, // Loop the animation
+      // direction: "alternate", // Reverse the animation back
+      // Optionally, add a loop delay or other properties
+      // loopDelay: 3500,
+    });
+  }
+  animateImagesSequentially();
+</script>

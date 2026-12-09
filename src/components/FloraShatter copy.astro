@@ -1,0 +1,331 @@
+---
+// src/components/FloraShatter.astro
+import { Image } from "astro:assets";
+import type { ImageMetadata } from "astro";
+
+interface Props {
+  beforeImg: string | ImageMetadata;
+  beforeAlt?: string;
+  afterImg: string | ImageMetadata;
+  afterAlt?: string;
+}
+
+const {
+  beforeImg,
+  beforeAlt = "Summer Flora baseline",
+  afterImg,
+  afterAlt = "Autumn Flora Mutation composition",
+} = Astro.props;
+
+const resolvedBeforeSrc =
+  typeof beforeImg === "string" ? beforeImg : beforeImg.src;
+const width = 1535;
+const height = 955;
+---
+
+<p style="color:#ffffff">Click on image to see the next image</p>
+<div
+  class="shatter-gallery-box"
+  id="shatter-container"
+  data-src={resolvedBeforeSrc}
+>
+  <!-- BOTTOM LAYER: Pinned flat underneath -->
+  <div class="after-layer">
+    {
+      typeof afterImg === "string" ? (
+        <img
+          src={afterImg}
+          alt={afterAlt}
+          width={width}
+          height={height}
+          class="destination-photo"
+          loading="eager"
+          fetchpriority="high"
+        />
+      ) : (
+        <Image
+          src={afterImg}
+          alt={afterAlt}
+          width={width}
+          height={height}
+          class="destination-photo"
+          loading="eager"
+          fetchpriority="high"
+        />
+      )
+    }
+  </div>
+
+  <!-- TOP LAYER: Primary high performance animation drawing context interface -->
+  <canvas id="shatter-canvas" class="shatter-canvas-surface"></canvas>
+
+  <!-- ACTION PROMPT LABEL -->
+  <!-- <div class="interactive-overlay-instruction" id="action-prompt">
+    <span>Click to Mutate Season</span>
+  </div> -->
+</div>
+
+<script>
+  import Delaunator from "delaunator";
+
+  function initializeShatterEffect() {
+    const container = document.getElementById("shatter-container");
+    const canvas = document.getElementById(
+      "shatter-canvas",
+    ) as HTMLCanvasElement;
+    const prompt = document.getElementById("action-prompt");
+
+    if (!container || !canvas) return;
+
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    const imgSrc = container.getAttribute("data-src");
+    if (!imgSrc) return;
+
+    let flatCoords: number[] = [];
+    let shards: any[] = [];
+    let isShattered = false;
+
+    const sourceImage = new Image();
+    sourceImage.src = imgSrc;
+
+    if (sourceImage.complete) {
+      handleImageLoaded();
+    } else {
+      sourceImage.onload = handleImageLoaded;
+    }
+
+    function handleImageLoaded() {
+      resizeCanvas();
+    }
+
+    window.addEventListener("resize", () => {
+      if (!isShattered) resizeCanvas();
+    });
+
+    function resizeCanvas() {
+      if (!container || !canvas || !ctx) return;
+      const rect = container.getBoundingClientRect();
+      canvas.width = rect.width;
+      canvas.height = rect.height;
+
+      ctx.drawImage(sourceImage, 0, 0, canvas.width, canvas.height);
+      generateGridPoints();
+    }
+
+    function generateGridPoints() {
+      if (!canvas) return;
+      flatCoords = [];
+      const w = canvas.width;
+      const h = canvas.height;
+
+      // Seed explicit frame border corners
+      flatCoords.push(0, 0);
+      flatCoords.push(w, 0);
+      flatCoords.push(w, h);
+      flatCoords.push(0, h);
+
+      const rows = 9;
+      const cols = 13;
+      for (let i = 1; i < rows; i++) {
+        for (let j = 1; j < cols; j++) {
+          const x = (j / cols) * w + (Math.random() - 0.5) * (w / cols) * 0.6;
+          const y = (i / rows) * h + (Math.random() - 0.5) * (h / rows) * 0.6;
+          flatCoords.push(x, y);
+        }
+      }
+    }
+
+    function executeShatterBurst() {
+      if (isShattered || !container || !canvas || !ctx) return;
+      isShattered = true;
+      if (prompt) prompt.style.opacity = "0";
+
+      const delaunay = new Delaunator(flatCoords);
+      const triangleIndices = delaunay.triangles;
+
+      shards = [];
+
+      for (let i = 0; i < triangleIndices.length; i += 3) {
+        const i0 = triangleIndices[i] * 2;
+        const i1 = triangleIndices[i + 1] * 2;
+        const i2 = triangleIndices[i + 2] * 2;
+
+        const p0x = flatCoords[i0];
+        const p0y = flatCoords[i0 + 1];
+        const p1x = flatCoords[i1];
+        const p1y = flatCoords[i1 + 1];
+        const p2x = flatCoords[i2];
+        const p2y = flatCoords[i2 + 1];
+
+        const centerX = (p0x + p1x + p2x) / 3;
+        const centerY = (p0y + p1y + p2y) / 3;
+
+        const vectorX = centerX - canvas.width / 2;
+        const vectorY = centerY - canvas.height / 2;
+        const distance = Math.sqrt(vectorX * vectorX + vectorY * vectorY) || 1;
+
+        // Compile physical coordinates directly into object memory parameters
+        shards.push({
+          p0x,
+          p0y,
+          p1x,
+          p1y,
+          p2x,
+          p2y,
+          cx: centerX,
+          cy: centerY,
+          // Explosion trajectories
+          vx: (vectorX / distance) * (Math.random() * 4 + 3),
+          vy: (vectorY / distance) * (Math.random() * 4 + 3),
+          // Positional offsets
+          tx: 0,
+          ty: 0,
+          rotate: 0,
+          rotateSpeed: (Math.random() - 0.5) * 0.04,
+          scale: 1,
+          opacity: 1,
+          // Stagger delays radiating from the center of the image box out boundaries
+          delay: distance * 0.4,
+        });
+      }
+
+      let startTime: number | null = null;
+
+      // 1. HIGH-PERFORMANCE NATIVE CANVAS RENDER PASS:
+      // Animates data directly using standard browser ticks for fluid performance
+      function renderFrame(timestamp: number) {
+        if (!startTime) startTime = timestamp;
+        const elapsed = timestamp - startTime;
+
+        if (!ctx || !canvas) return;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        let activeShards = 0;
+
+        for (let i = 0; i < shards.length; i++) {
+          const s = shards[i];
+
+          // Check if piece should start moving yet based on stagger delay limits
+          if (elapsed > s.delay) {
+            s.tx += s.vx;
+            s.ty += s.vy;
+            s.rotate += s.rotateSpeed;
+            s.scale -= 0.015;
+            s.opacity -= 0.015;
+          }
+
+          if (s.opacity > 0 && s.scale > 0) {
+            activeShards++;
+            ctx.save();
+
+            // 2. HARDWARE ACCELERATED MATRIX TRANSFORMATION:
+            // Applies precise crystal piece translations smoothly on every frame tick
+            ctx.translate(s.cx + s.tx, s.cy + s.ty);
+            ctx.rotate(s.rotate);
+            ctx.scale(s.scale, s.scale);
+            ctx.translate(-s.cx, -s.cy);
+
+            ctx.globalAlpha = Math.max(0, s.opacity);
+
+            // Clip drawing path limits directly to individual triangle parameters
+            ctx.beginPath();
+            ctx.moveTo(s.p0x, s.p0y);
+            ctx.lineTo(s.p1x, s.p1y);
+            ctx.lineTo(s.p2x, s.p2y);
+            ctx.closePath();
+            ctx.clip();
+
+            // Repaint shard texture layer metrics onto the view context cleanly
+            ctx.drawImage(sourceImage, 0, 0, canvas.width, canvas.height);
+            ctx.restore();
+          }
+        }
+
+        // Loop the render frame updates until all debris shatters fade away completely
+        if (activeShards > 0) {
+          requestAnimationFrame(renderFrame);
+        } else {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          canvas.style.pointerEvents = "none"; // Clears interaction surface once finished
+        }
+      }
+
+      requestAnimationFrame(renderFrame);
+    }
+
+    container.addEventListener("click", executeShatterBurst);
+  }
+
+  // Initialise component variables instantly on load parameters
+  initializeShatterEffect();
+</script>
+
+<style lang="scss">
+  .shatter-gallery-box {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1535 / 955;
+    margin: 0 auto;
+    user-select: none;
+    cursor: pointer;
+    overflow: hidden; // Prevents shard debris from leaking outside the bounds of the gallery frame
+    border-radius: 4px;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.06);
+  }
+
+  .after-layer {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 1;
+
+    .destination-photo {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+  }
+
+  .shatter-canvas-surface {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 2; // Sits perfectly over the fallback destination layer
+    pointer-events: none;
+  }
+
+  .interactive-overlay-instruction {
+    position: absolute;
+    bottom: 2rem;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 3;
+    background-color: rgba(255, 255, 255, 0.85);
+    backdrop-filter: blur(8px);
+    padding: 0.75rem 1.5rem;
+    border-radius: 30px;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+    transition: opacity 0.3s ease;
+    pointer-events: none;
+
+    span {
+      font-size: 0.85rem;
+      font-weight: 300;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #1a1a1a;
+    }
+  }
+
+  .shatter-gallery-box:hover .interactive-overlay-instruction {
+    background-color: #ffffff;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.12);
+  }
+</style>

@@ -1,0 +1,962 @@
+---
+// src/components/FloraShatter.astro
+interface Props {
+  imageUrls: string[];
+  title?: string;
+  subtitle?: string;
+  align?: "left" | "right" | "full";
+}
+
+const {
+  imageUrls = [],
+  title,
+  subtitle = "click on photo for next",
+  align = "left",
+} = Astro.props;
+
+const width = 1535;
+const height = 955;
+const totalCount = imageUrls.length || 1;
+---
+
+<article class={`flora-card flora-card--${align}`} data-flora-instance>
+  <div class="shatter-gallery-box" data-images={JSON.stringify(imageUrls)}>
+    <!-- BOTTOM LAYER: Next image waiting underneath -->
+    <div class="after-layer">
+      <img
+        src={imageUrls[1] || imageUrls[0] || ""}
+        alt={title ? `${title} flora mutation` : "Flora underlying mutation"}
+        width={width}
+        height={height}
+        class="destination-photo bg-image"
+        loading="eager"
+        fetchpriority="high"
+      />
+    </div>
+
+    <!-- TOP LAYER: Active canvas animation surface -->
+    <canvas class="shatter-canvas-surface"></canvas>
+  </div>
+
+  <div class="flora-meta-box">
+    {title && <h2 class="flora-title">{title}</h2>}
+    <p class="flora-subtitle">
+      {subtitle} (<span class="current-index">1</span>/{totalCount})
+    </p>
+  </div>
+</article>
+
+<script>
+  import Delaunator from "delaunator";
+
+  interface Shard {
+    p0x: number;
+    p0y: number;
+    p1x: number;
+    p1y: number;
+    p2x: number;
+    p2y: number;
+    cx: number;
+    cy: number;
+    vx: number;
+    vy: number;
+    tx: number;
+    ty: number;
+    rotate: number;
+    rotateSpeed: number;
+    scale: number;
+    opacity: number;
+    delay: number;
+  }
+
+  let cleanupHandlers: Array<() => void> = [];
+  let hasRunInitialLoad = false;
+
+  function cleanupFloraCyclers() {
+    cleanupHandlers.forEach((cleanup) => cleanup());
+    cleanupHandlers = [];
+  }
+
+  function initAllFloraCyclers() {
+    cleanupFloraCyclers();
+
+    const instances = document.querySelectorAll<HTMLElement>(
+      "[data-flora-instance]",
+    );
+    if (instances.length === 0) return;
+
+    const WARN_COOLDOWN_MS = 2000;
+    const MAX_WARNS_PER_TYPE = 5;
+    const SHATTER_GAP_WARN_MS = 55;
+    const INITIAL_STAGGER_MS = 120;
+
+    instances.forEach((instanceEl, instanceIdx) => {
+      const container = instanceEl.querySelector<HTMLElement>(
+        ".shatter-gallery-box",
+      );
+      const canvas = instanceEl.querySelector<HTMLCanvasElement>(
+        ".shatter-canvas-surface",
+      );
+      const bgImgElement =
+        instanceEl.querySelector<HTMLImageElement>(".bg-image");
+      const counterSpan =
+        instanceEl.querySelector<HTMLElement>(".current-index");
+
+      if (!container || !canvas || !bgImgElement) return;
+
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+
+      const targetCanvas = canvas;
+      const targetCtx = ctx;
+      const targetBgImg = bgImgElement;
+
+      const sourceCanvas = document.createElement("canvas");
+      const sourceCtx = sourceCanvas.getContext("2d");
+
+      const rawData = container.getAttribute("data-images");
+      const imageSources: string[] = rawData ? JSON.parse(rawData) : [];
+      if (imageSources.length === 0) return;
+
+      let currentIndex = 0;
+      let slideLoadToken = 0;
+      let flatCoords: number[] = [];
+      let gridWidth = 0;
+      let gridHeight = 0;
+      let sourceDirty = true;
+      let isAnimating = false;
+      let rafId: number | null = null;
+      let initRafId: number | null = null;
+      let initStaggerTimer: number | null = null;
+      let resizeTimer: number | null = null;
+      let bgDecodeTimer: number | null = null;
+      let isDisposed = false;
+      let isPausedOffscreen = false;
+      let hasStartedInitialLoad = false;
+      let hasSettledInitialLayout = false;
+      let elapsedBeforePause = 0;
+      let lastFrameTimestamp: number | null = null;
+      let burstStartTimestamp: number | null = null;
+      let activeShardsCache: Shard[] = [];
+      let prevW = container.clientWidth;
+      let prevH = container.clientHeight;
+      let lastMeasuredWidth = 0;
+      let lastMeasuredHeight = 0;
+      let lastBakeMs = 0;
+      let lastPaintMs = 0;
+
+      let lastSettleWarnAt = -Infinity;
+      let settleWarnCount = 0;
+      let lastGapWarnAt = -Infinity;
+      let gapWarnCount = 0;
+
+      function warnThrottled(
+        kind: "settle" | "gap",
+        label: string,
+        payload: Record<string, unknown>,
+      ) {
+        const now = performance.now();
+        if (kind === "settle") {
+          if (
+            settleWarnCount >= MAX_WARNS_PER_TYPE ||
+            now - lastSettleWarnAt < WARN_COOLDOWN_MS
+          ) {
+            return;
+          }
+          settleWarnCount++;
+          lastSettleWarnAt = now;
+        } else {
+          if (
+            gapWarnCount >= MAX_WARNS_PER_TYPE ||
+            now - lastGapWarnAt < WARN_COOLDOWN_MS
+          ) {
+            return;
+          }
+          gapWarnCount++;
+          lastGapWarnAt = now;
+        }
+        console.warn(label, payload);
+      }
+
+      const preloadedImages = new Map<string, HTMLImageElement>();
+
+      targetCanvas.style.opacity = "0";
+      targetCanvas.style.transition = "none";
+      targetBgImg.decoding = "async";
+
+      const activeImage = new window.Image();
+      activeImage.decoding = "async";
+
+      function showSettledSlide(src: string) {
+        if (isDisposed || !src) return;
+        targetBgImg.decoding = "async";
+        if (targetBgImg.src !== src) {
+          targetBgImg.src = src;
+        }
+        targetCanvas.style.transition = "none";
+        targetCanvas.style.opacity = "0";
+        targetCtx.clearRect(0, 0, targetCanvas.width, targetCanvas.height);
+      }
+
+      function queueBackgroundDecode(src: string) {
+        if (isDisposed || !src) return;
+        let preloader = preloadedImages.get(src);
+        if (!preloader) {
+          preloader = new window.Image();
+          preloader.decoding = "async";
+          preloader.src = src;
+          preloadedImages.set(src, preloader);
+        }
+        if (typeof preloader.decode === "function") {
+          void preloader.decode().catch(() => {
+            // Ignore decode interruptions during rapid cycling or navigation
+          });
+        }
+      }
+
+      function scheduleBackgroundDecode(src: string, delayMs = 220) {
+        if (bgDecodeTimer !== null) {
+          window.clearTimeout(bgDecodeTimer);
+          bgDecodeTimer = null;
+        }
+        if (isDisposed || isPausedOffscreen || !src) return;
+        bgDecodeTimer = window.setTimeout(() => {
+          bgDecodeTimer = null;
+          if (!isDisposed && !isPausedOffscreen) {
+            queueBackgroundDecode(src);
+          }
+        }, delayMs);
+      }
+
+      function setCanvasSizeIfNeeded(
+        target: HTMLCanvasElement,
+        w: number,
+        h: number,
+      ) {
+        if (target.width !== w) {
+          target.width = w;
+        }
+        if (target.height !== h) {
+          target.height = h;
+        }
+      }
+
+      function bakeSourceCanvas(
+        image: HTMLImageElement,
+        cWidth: number,
+        cHeight: number,
+      ) {
+        if (
+          !sourceCtx ||
+          !image.naturalWidth ||
+          !image.naturalHeight ||
+          cWidth <= 0 ||
+          cHeight <= 0
+        ) {
+          return;
+        }
+        setCanvasSizeIfNeeded(sourceCanvas, cWidth, cHeight);
+        sourceCtx.clearRect(0, 0, cWidth, cHeight);
+
+        const imgRatio = image.naturalWidth / image.naturalHeight;
+        const canvasRatio = cWidth / cHeight;
+        let renderWidth: number;
+        let renderHeight: number;
+        let offsetX: number;
+        let offsetY: number;
+
+        if (imgRatio > canvasRatio) {
+          renderHeight = cHeight;
+          renderWidth = cHeight * imgRatio;
+          offsetX = (cWidth - renderWidth) / 2;
+          offsetY = 0;
+        } else {
+          renderWidth = cWidth;
+          renderHeight = cWidth / imgRatio;
+          offsetX = 0;
+          offsetY = (cHeight - renderHeight) / 2;
+        }
+
+        sourceCtx.drawImage(image, offsetX, offsetY, renderWidth, renderHeight);
+        sourceDirty = false;
+      }
+
+      function ensureSourceBaked(cWidth: number, cHeight: number) {
+        if (
+          !sourceDirty &&
+          sourceCanvas.width === cWidth &&
+          sourceCanvas.height === cHeight &&
+          sourceCanvas.width > 0 &&
+          sourceCanvas.height > 0
+        ) {
+          return;
+        }
+        bakeSourceCanvas(activeImage, cWidth, cHeight);
+      }
+
+      function generateGridPoints() {
+        flatCoords = [];
+        const w = targetCanvas.width;
+        const h = targetCanvas.height;
+        if (!w || !h) {
+          gridWidth = 0;
+          gridHeight = 0;
+          return;
+        }
+
+        gridWidth = w;
+        gridHeight = h;
+
+        flatCoords.push(0, 0);
+        flatCoords.push(w, 0);
+        flatCoords.push(w, h);
+        flatCoords.push(0, h);
+
+        const rows = 9;
+        const cols = 13;
+        for (let i = 1; i < rows; i++) {
+          for (let j = 1; j < cols; j++) {
+            const x = (j / cols) * w + (Math.random() - 0.5) * (w / cols) * 0.6;
+            const y = (i / rows) * h + (Math.random() - 0.5) * (h / rows) * 0.6;
+            flatCoords.push(x, y);
+          }
+        }
+      }
+
+      function ensureGridPoints() {
+        const w = targetCanvas.width;
+        const h = targetCanvas.height;
+        if (!w || !h) return;
+        if (flatCoords.length < 8 || gridWidth !== w || gridHeight !== h) {
+          generateGridPoints();
+        }
+      }
+
+      function setupCanvas(forceRegenerate = false, regenerateGrid = false) {
+        if (isDisposed) return;
+        const cWidth = container!.clientWidth;
+        const cHeight = container!.clientHeight;
+        if (cWidth === 0 || cHeight === 0) return;
+
+        const threshold = hasSettledInitialLayout ? 4 : 0;
+        const deltaW = Math.abs(cWidth - lastMeasuredWidth);
+        const deltaH = Math.abs(cHeight - lastMeasuredHeight);
+        const sizeChanged = deltaW > threshold || deltaH > threshold;
+
+        if (
+          !sizeChanged &&
+          !forceRegenerate &&
+          targetCanvas.width === cWidth &&
+          targetCanvas.height === cHeight
+        ) {
+          ensureGridPoints();
+          lastBakeMs = 0;
+          lastPaintMs = 0;
+          return;
+        }
+
+        lastMeasuredWidth = cWidth;
+        lastMeasuredHeight = cHeight;
+        setCanvasSizeIfNeeded(targetCanvas, cWidth, cHeight);
+
+        if (sizeChanged) {
+          sourceDirty = true;
+        }
+
+        lastBakeMs = 0;
+        lastPaintMs = 0;
+
+        if (
+          regenerateGrid ||
+          sizeChanged ||
+          flatCoords.length < 8 ||
+          gridWidth !== cWidth ||
+          gridHeight !== cHeight
+        ) {
+          generateGridPoints();
+        }
+      }
+
+      async function paintLoadedImage(token: number, callback?: () => void) {
+        if (isDisposed || token !== slideLoadToken) return;
+        sourceDirty = true;
+        const t0 = performance.now();
+        let decodeMs = 0;
+
+        if (typeof activeImage.decode === "function") {
+          try {
+            await activeImage.decode();
+          } catch {
+            // Fall through if decode is interrupted or unsupported
+          }
+        }
+        decodeMs = performance.now() - t0;
+        if (isDisposed || token !== slideLoadToken) return;
+
+        const tSetup = performance.now();
+        setupCanvas(true, false);
+        showSettledSlide(imageSources[currentIndex]);
+        const setupMs = performance.now() - tSetup;
+        const bakeMs = lastBakeMs;
+        const paintMs = lastPaintMs;
+        hasSettledInitialLayout = true;
+
+        requestAnimationFrame(() => {
+          if (isDisposed || token !== slideLoadToken) return;
+          const postRafMs = performance.now() - t0;
+          if (decodeMs > 16 || setupMs > 16 || postRafMs > 50) {
+            warnThrottled("settle", "[post-settle timing]", {
+              instance: instanceIdx,
+              slideIndex: currentIndex,
+              decodeMs: Math.round(decodeMs * 10) / 10,
+              setupMs: Math.round(setupMs * 10) / 10,
+              bakeMs: Math.round(bakeMs * 10) / 10,
+              paintMs: Math.round(paintMs * 10) / 10,
+              toNextRafMs: Math.round(postRafMs * 10) / 10,
+            });
+          }
+        });
+
+        if (callback && token === slideLoadToken) callback();
+      }
+
+      function loadCurrentSlide(callback?: () => void) {
+        if (isDisposed) return;
+        const token = ++slideLoadToken;
+        let handled = false;
+        sourceDirty = true;
+        const targetSrc = imageSources[currentIndex];
+
+        const triggerOnce = () => {
+          if (handled || isDisposed || token !== slideLoadToken) return;
+          handled = true;
+          activeImage.onload = null;
+          void paintLoadedImage(token, callback);
+        };
+
+        activeImage.onload = triggerOnce;
+        activeImage.src = targetSrc;
+
+        if (activeImage.complete && activeImage.naturalWidth > 0) {
+          triggerOnce();
+        }
+      }
+
+      function runInitialSlideLoad() {
+        if (isDisposed) return;
+        initRafId = requestAnimationFrame(() => {
+          initRafId = requestAnimationFrame(() => {
+            if (isDisposed) return;
+            loadCurrentSlide(() => {
+              if (imageSources.length > 1) {
+                scheduleBackgroundDecode(
+                  imageSources[1],
+                  220 + instanceIdx * INITIAL_STAGGER_MS,
+                );
+              }
+            });
+          });
+        });
+      }
+
+      function beginInitialLoadIfNeeded() {
+        if (isDisposed || hasStartedInitialLoad) return;
+        hasStartedInitialLoad = true;
+        const staggerDelay = instanceIdx * INITIAL_STAGGER_MS;
+
+        if (staggerDelay <= 0) {
+          runInitialSlideLoad();
+          return;
+        }
+
+        initStaggerTimer = window.setTimeout(() => {
+          initStaggerTimer = null;
+          runInitialSlideLoad();
+        }, staggerDelay);
+      }
+
+      const resizeHandler = () => {
+        if (!isAnimating && !isDisposed && hasSettledInitialLayout) {
+          setupCanvas(false, true);
+        }
+      };
+      window.addEventListener("resize", resizeHandler);
+
+      const ro = new ResizeObserver(() => {
+        if (isDisposed) return;
+        const w = container.clientWidth;
+        const h = container.clientHeight;
+        if (w === 0 || h === 0) return;
+
+        const deltaW = Math.abs(w - prevW);
+        const deltaH = Math.abs(h - prevH);
+        if (deltaW < 2 && deltaH < 2) return;
+
+        prevW = w;
+        prevH = h;
+
+        if (resizeTimer !== null) {
+          window.clearTimeout(resizeTimer);
+        }
+        resizeTimer = window.setTimeout(() => {
+          resizeTimer = null;
+          if (!isAnimating && !isDisposed && hasSettledInitialLayout) {
+            const shiftedEnough =
+              Math.abs(container.clientWidth - lastMeasuredWidth) > 4 ||
+              Math.abs(container.clientHeight - lastMeasuredHeight) > 4;
+            if (shiftedEnough) {
+              setupCanvas(true, true);
+            }
+          }
+        }, 60);
+      });
+      ro.observe(container);
+
+      function renderFrame(timestamp: number) {
+        if (isDisposed || isPausedOffscreen) {
+          rafId = null;
+          return;
+        }
+
+        let step = 1;
+        if (lastFrameTimestamp !== null) {
+          const deltaMs = timestamp - lastFrameTimestamp;
+          elapsedBeforePause += deltaMs;
+          step = Math.min(3, Math.max(0.25, deltaMs / 16.667));
+
+          if (deltaMs > SHATTER_GAP_WARN_MS) {
+            const sinceBurstStart =
+              burstStartTimestamp !== null
+                ? Math.round(timestamp - burstStartTimestamp)
+                : -1;
+            warnThrottled("gap", "[shatter frame gap]", {
+              instance: instanceIdx,
+              deltaMs: Math.round(deltaMs * 10) / 10,
+              sinceBurstStartMs: sinceBurstStart,
+              sourceMatchesCanvas:
+                sourceCanvas.width === targetCanvas.width &&
+                sourceCanvas.height === targetCanvas.height,
+            });
+          }
+        }
+        lastFrameTimestamp = timestamp;
+        const elapsed = elapsedBeforePause;
+
+        const w = targetCanvas.width;
+        const h = targetCanvas.height;
+        const hasBakedSource =
+          !sourceDirty &&
+          sourceCanvas.width === w &&
+          sourceCanvas.height === h &&
+          w > 0 &&
+          h > 0;
+
+        targetCtx.clearRect(0, 0, w, h);
+        let activeShards = 0;
+
+        for (let i = 0; i < activeShardsCache.length; i++) {
+          const s = activeShardsCache[i];
+
+          if (elapsed > s.delay) {
+            s.tx += s.vx * step;
+            s.ty += s.vy * step;
+            s.rotate += s.rotateSpeed * step;
+            s.scale -= 0.015 * step;
+            s.opacity -= 0.015 * step;
+          }
+
+          if (s.opacity > 0 && s.scale > 0) {
+            activeShards++;
+            targetCtx.save();
+            targetCtx.translate(s.cx + s.tx, s.cy + s.ty);
+            targetCtx.rotate(s.rotate);
+            targetCtx.scale(s.scale, s.scale);
+            targetCtx.translate(-s.cx, -s.cy);
+            targetCtx.globalAlpha = Math.max(0, s.opacity);
+
+            targetCtx.beginPath();
+            targetCtx.moveTo(s.p0x, s.p0y);
+            targetCtx.lineTo(s.p1x, s.p1y);
+            targetCtx.lineTo(s.p2x, s.p2y);
+            targetCtx.closePath();
+            targetCtx.clip();
+
+            if (hasBakedSource) {
+              targetCtx.drawImage(sourceCanvas, 0, 0);
+            }
+            targetCtx.restore();
+          }
+        }
+
+        if (activeShards > 0) {
+          rafId = requestAnimationFrame(renderFrame);
+        } else {
+          rafId = null;
+          lastFrameTimestamp = null;
+          burstStartTimestamp = null;
+          activeShardsCache = [];
+          currentIndex = (currentIndex + 1) % imageSources.length;
+          if (counterSpan)
+            counterSpan.textContent = (currentIndex + 1).toString();
+
+          loadCurrentSlide(() => {
+            const nextBgIndex = (currentIndex + 1) % imageSources.length;
+            isAnimating = false;
+            scheduleBackgroundDecode(imageSources[nextBgIndex], 220);
+          });
+        }
+      }
+
+      function executeShatterBurst() {
+        if (isAnimating || isDisposed || imageSources.length < 2) return;
+
+        if (!hasStartedInitialLoad) {
+          hasStartedInitialLoad = true;
+          if (initStaggerTimer !== null) {
+            window.clearTimeout(initStaggerTimer);
+            initStaggerTimer = null;
+          }
+          runInitialSlideLoad();
+        }
+
+        if (!activeImage.complete || activeImage.naturalWidth === 0) {
+          loadCurrentSlide(() => executeShatterBurst());
+          return;
+        }
+
+        ensureGridPoints();
+        if (flatCoords.length < 8) {
+          setupCanvas(true, true);
+        }
+        if (flatCoords.length < 8) return;
+
+        ensureSourceBaked(targetCanvas.width, targetCanvas.height);
+
+        const nextSlideIndex = (currentIndex + 1) % imageSources.length;
+        const nextSlideSrc = imageSources[nextSlideIndex];
+        const cachedNext = nextSlideSrc
+          ? preloadedImages.get(nextSlideSrc)
+          : undefined;
+        if (
+          nextSlideSrc &&
+          targetBgImg.src !== nextSlideSrc &&
+          cachedNext &&
+          cachedNext.complete &&
+          cachedNext.naturalWidth > 0
+        ) {
+          targetBgImg.src = nextSlideSrc;
+        }
+
+        targetCanvas.style.transition = "none";
+        targetCanvas.style.opacity = "1";
+
+        isAnimating = true;
+        elapsedBeforePause = 0;
+        lastFrameTimestamp = null;
+        burstStartTimestamp = performance.now();
+
+        const delaunay = new Delaunator(flatCoords);
+        const triangleIndices = delaunay.triangles;
+        const shards: Shard[] = [];
+
+        for (let i = 0; i < triangleIndices.length; i += 3) {
+          const i0 = triangleIndices[i] * 2;
+          const i1 = triangleIndices[i + 1] * 2;
+          const i2 = triangleIndices[i + 2] * 2;
+
+          const p0x = flatCoords[i0];
+          const p0y = flatCoords[i0 + 1];
+          const p1x = flatCoords[i1];
+          const p1y = flatCoords[i1 + 1];
+          const p2x = flatCoords[i2];
+          const p2y = flatCoords[i2 + 1];
+
+          const centerX = (p0x + p1x + p2x) / 3;
+          const centerY = (p0y + p1y + p2y) / 3;
+
+          const vectorX = centerX - targetCanvas.width / 2;
+          const vectorY = centerY - targetCanvas.height / 2;
+          const distance =
+            Math.sqrt(vectorX * vectorX + vectorY * vectorY) || 1;
+
+          shards.push({
+            p0x,
+            p0y,
+            p1x,
+            p1y,
+            p2x,
+            p2y,
+            cx: centerX,
+            cy: centerY,
+            vx: (vectorX / distance) * (Math.random() * 4 + 3),
+            vy: (vectorY / distance) * (Math.random() * 4 + 3),
+            tx: 0,
+            ty: 0,
+            rotate: 0,
+            rotateSpeed: (Math.random() - 0.5) * 0.04,
+            scale: 1,
+            opacity: 1,
+            delay: distance * 0.4,
+          });
+        }
+
+        activeShardsCache = shards;
+
+        if (!isPausedOffscreen) {
+          rafId = requestAnimationFrame(renderFrame);
+        }
+      }
+
+      const visibilityObserver = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            if (isDisposed) return;
+
+            if (!entry.isIntersecting) {
+              isPausedOffscreen = true;
+              lastFrameTimestamp = null;
+              if (bgDecodeTimer !== null) {
+                window.clearTimeout(bgDecodeTimer);
+                bgDecodeTimer = null;
+              }
+              if (rafId !== null) {
+                cancelAnimationFrame(rafId);
+                rafId = null;
+              }
+            } else {
+              isPausedOffscreen = false;
+              lastFrameTimestamp = null;
+
+              if (!hasStartedInitialLoad) {
+                beginInitialLoadIfNeeded();
+                return;
+              }
+
+              if (
+                !isAnimating &&
+                hasSettledInitialLayout &&
+                (targetCanvas.width === 0 || flatCoords.length < 8)
+              ) {
+                setupCanvas(true, true);
+              }
+              if (
+                isAnimating &&
+                activeShardsCache.length > 0 &&
+                rafId === null
+              ) {
+                rafId = requestAnimationFrame(renderFrame);
+              }
+            }
+          });
+        },
+        { rootMargin: "250px 0px", threshold: 0.01 },
+      );
+
+      visibilityObserver.observe(instanceEl);
+
+      container.addEventListener("click", executeShatterBurst);
+
+      cleanupHandlers.push(() => {
+        isDisposed = true;
+        slideLoadToken++;
+        isAnimating = false;
+        isPausedOffscreen = false;
+        hasStartedInitialLoad = false;
+        sourceDirty = true;
+        flatCoords = [];
+        gridWidth = 0;
+        gridHeight = 0;
+        lastBakeMs = 0;
+        lastPaintMs = 0;
+        burstStartTimestamp = null;
+        activeShardsCache = [];
+        preloadedImages.clear();
+        activeImage.onload = null;
+        sourceCanvas.width = 0;
+        sourceCanvas.height = 0;
+        if (initStaggerTimer !== null) {
+          window.clearTimeout(initStaggerTimer);
+          initStaggerTimer = null;
+        }
+        if (bgDecodeTimer !== null) {
+          window.clearTimeout(bgDecodeTimer);
+          bgDecodeTimer = null;
+        }
+        if (resizeTimer !== null) {
+          window.clearTimeout(resizeTimer);
+          resizeTimer = null;
+        }
+        ro.disconnect();
+        visibilityObserver.disconnect();
+        if (initRafId !== null) {
+          cancelAnimationFrame(initRafId);
+          initRafId = null;
+        }
+        if (rafId !== null) {
+          cancelAnimationFrame(rafId);
+          rafId = null;
+        }
+        window.removeEventListener("resize", resizeHandler);
+        container.removeEventListener("click", executeShatterBurst);
+      });
+    });
+  }
+
+  function runInitialFloraInit() {
+    if (hasRunInitialLoad) return;
+    hasRunInitialLoad = true;
+    initAllFloraCyclers();
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", runInitialFloraInit, {
+      once: true,
+    });
+  } else {
+    runInitialFloraInit();
+  }
+
+  document.addEventListener("astro:page-load", () => {
+    if (!hasRunInitialLoad) {
+      hasRunInitialLoad = true;
+      initAllFloraCyclers();
+      return;
+    }
+    initAllFloraCyclers();
+  });
+  document.addEventListener("astro:before-swap", cleanupFloraCyclers);
+</script>
+
+<style lang="scss">
+  @use "../styles/variables" as vars;
+  @use "../styles/mixins" as fx;
+
+  .flora-card {
+    grid-column: 1 / 13;
+    display: flex;
+    flex-direction: column;
+    // gap: 1.5rem;
+    margin: 0 6rem;
+
+    &--full {
+      grid-column: 1 / 13;
+    }
+
+    &--left {
+      @media (min-width: 769px) {
+        display: grid;
+        grid-template-columns: 1fr 240px;
+        align-items: flex-start;
+        // gap: 1.5rem;
+
+        .shatter-gallery-box {
+          order: 1;
+        }
+
+        .flora-meta-box {
+          order: 2;
+          text-align: left;
+          height: 100%;
+        }
+      }
+    }
+
+    &--right {
+      @media (min-width: 769px) {
+        display: grid;
+        grid-template-columns: 240px 1fr;
+        align-items: flex-start;
+        // gap: 1.5rem;
+
+        .flora-meta-box {
+          order: 1;
+          text-align: right;
+          height: 100%;
+        }
+
+        .shatter-gallery-box {
+          order: 2;
+        }
+      }
+    }
+  }
+
+  .shatter-gallery-box {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1535 / 955;
+    user-select: none;
+    cursor: pointer;
+    overflow: hidden;
+    // border-radius: 4px;
+    background-color: vars.$color-surface;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25);
+  }
+
+  .after-layer {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+
+    .destination-photo {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform: scale(1);
+      transform-origin: center center;
+    }
+  }
+
+  .shatter-canvas-surface {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 2;
+  }
+
+  .flora-meta-box {
+    background-color: vars.$color-white;
+    color: vars.$color-text;
+    padding: 0.9rem 1.1rem;
+    // border-radius: 4px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
+
+    .flora-title {
+      font-size: 0.95rem;
+      font-weight: 400;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin: 0 0 0.25rem 0;
+    }
+
+    .flora-subtitle {
+      font-size: 0.85rem;
+      font-weight: 300;
+      color: vars.$color-muted;
+      text-transform: lowercase;
+      margin: 0;
+    }
+  }
+
+  @include fx.respond-to("mobile") {
+    .flora-card {
+      display: flex;
+      flex-direction: column;
+      // gap: 1rem;
+      width: 100%;
+      margin: 0;
+
+      .shatter-gallery-box {
+        order: 1 !important;
+        aspect-ratio: 4 / 3;
+      }
+
+      .flora-meta-box {
+        order: 2 !important;
+        text-align: left !important;
+      }
+    }
+  }
+</style>

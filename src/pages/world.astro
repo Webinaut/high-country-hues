@@ -1,0 +1,23 @@
+---
+// src/pages/world.astro
+import Layout from "../layouts/Layout.astro";
+import Header from "../components/Header.astro";
+import WorldMain from "../components/WorldMain.astro";
+import Footer from "../components/Footer.astro";
+
+const pageDesc =
+  "Beyond the High Country — light and colour across distant landscapes.";
+---
+
+<Layout
+  pageTitle="World — High Country Hues"
+  description={pageDesc}
+  dotColor="#b45309"
+  faviconFile="favicon-world.svg"
+>
+  <Header activePage="world" description={pageDesc} slot="header" />
+
+  <WorldMain />
+
+  <Footer slot="footer" />
+</Layout>

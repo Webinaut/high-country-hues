@@ -1,0 +1,64 @@
+---
+// src/layouts/Layout.astro
+import { ClientRouter } from "astro:transitions";
+import Header from "../components/Header.astro";
+// import "../styles/global.scss"; // Keep your global stylesheet import if present
+
+interface Props {
+  pageTitle: string;
+  description?: string;
+  dotColor?: string;
+  faviconFile?: string;
+}
+
+const {
+  pageTitle,
+  description = "Mountains, lakes and landscapes.",
+  dotColor = "#ffffff",
+  faviconFile = "favicon.svg",
+} = Astro.props;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content={description} />
+    <meta name="theme-color" content={dotColor} />
+    <link rel="icon" type="image/svg+xml" href={`/${faviconFile.replace(/^\//, "")}`} />
+    <title>{pageTitle}</title>
+    <ClientRouter />
+  </head>
+  <body style={`--active-dot-color: ${dotColor};`}>
+    <div class="global-header-wrapper">
+      <slot name="header">
+        <Header description={description} />
+      </slot>
+    </div>
+
+    <slot />
+  </body>
+</html>
+<style lang="scss" is:global define:vars={{ dotColor }}>
+  @use "../styles/main";
+
+  body {
+    padding: 0;
+    margin: 0;
+    background-color: #ffffff;
+  }
+
+  // 1. Give the wrapper immediate structural sticky privileges
+  .global-header-wrapper {
+    position: sticky;
+    top: 0;
+    z-index: 9999;
+    width: 100%;
+  }
+
+  main {
+    background-color: var(--dotColor) !important;
+    transition: background-color 0.3s ease;
+  }
+</style>

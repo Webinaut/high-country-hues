@@ -1,0 +1,312 @@
+---
+// src/components/HeaderDots.astro
+import hchLogo from "../assets/HCH Logo 3.svg?raw";
+
+interface Props {
+  activePage?: string; // e.g., "mountains", "hills", "flora", "travel", "about"
+}
+
+const { activePage = "" } = Astro.props;
+
+const description =
+  "Mountains, lakes and landscapes. The colours of nature mutate as the seasons revolve.";
+---
+
+<header class="site-header" id="site-header">
+  <div class="logo-box">
+    <a href="/" aria-label="Home" class="logo-link">
+      <Fragment set:html={hchLogo} />
+    </a>
+  </div>
+
+  <nav class="menu-box">
+    <ul class="nav-list">
+      <li class="nav-item" data-color="mountains">
+        <a
+          href="/mountains/"
+          class={`nav-link ${activePage === "mountains" ? "is-active" : ""}`}
+        >
+          <span class="dot-icon" aria-hidden="true"></span>
+          Mountains
+        </a>
+      </li>
+      <li class="nav-item" data-color="hills">
+        <a
+          href="#hills"
+          class={`nav-link ${activePage === "hills" ? "is-active" : ""}`}
+        >
+          <span class="dot-icon" aria-hidden="true"></span>
+          Hills
+        </a>
+      </li>
+      <li class="nav-item" data-color="flora">
+        <a
+          href="#flora"
+          class={`nav-link ${activePage === "flora" ? "is-active" : ""}`}
+        >
+          <span class="dot-icon" aria-hidden="true"></span>
+          Flora
+        </a>
+      </li>
+      <li class="nav-item" data-color="travel">
+        <a
+          href="#travel"
+          class={`nav-link ${activePage === "travel" ? "is-active" : ""}`}
+        >
+          <span class="dot-icon" aria-hidden="true"></span>
+          Travel
+        </a>
+      </li>
+      <li class="nav-item text-right" data-color="about">
+        <a
+          href="#about"
+          class={`nav-link nav-link--stack ${activePage === "about" ? "is-active" : ""}`}
+        >
+          <span class="dot-icon" aria-hidden="true"></span>
+          About
+        </a>
+      </li>
+    </ul>
+  </nav>
+
+  <div class="description-box">
+    <p class="site-description">
+      {description}
+    </p>
+  </div>
+</header>
+
+<script>
+  const header = document.getElementById("site-header");
+  const scrollThreshold = 40;
+
+  const handleScroll = () => {
+    if (window.scrollY > scrollThreshold) {
+      header?.classList.add("is-scrolled");
+    } else {
+      header?.classList.remove("is-scrolled");
+    }
+  };
+
+  window.addEventListener("scroll", handleScroll, { passive: true });
+</script>
+
+<style lang="scss">
+  @use "../styles/variables" as vars;
+  @use "../styles/mixins" as fx;
+
+  .site-header {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+
+    display: grid;
+    grid-template-columns: repeat(12, 1fr);
+    grid-template-rows: auto auto;
+    row-gap: 2rem;
+    column-gap: 1.5rem;
+
+    width: 100%;
+    padding: 0.5rem 1rem;
+    background-color: vars.$color-bg;
+    transition:
+      padding 0.4s cubic-bezier(0.16, 1, 0.3, 1),
+      row-gap 0.4s cubic-bezier(0.16, 1, 0.3, 1),
+      margin-bottom 0.4s cubic-bezier(0.16, 1, 0.3, 1),
+      border-bottom-color 0.4s ease;
+
+    border-bottom: 1px solid transparent;
+
+    &.is-scrolled {
+      grid-template-rows: 60px;
+      row-gap: 0;
+      margin-bottom: 0;
+      border-bottom-color: rgba(vars.$color-text, 0.08);
+
+      .logo-box {
+        grid-row: 1 / 2;
+        align-self: start;
+        transform: scale(0.35);
+        transform-origin: left 1rem;
+      }
+
+      .menu-box {
+        padding-top: 0.5rem;
+        align-self: start;
+      }
+
+      .description-box {
+        grid-row: 1 / 2;
+        max-height: 0;
+        opacity: 0;
+        pointer-events: none;
+        overflow: hidden;
+      }
+    }
+  }
+
+  .logo-box {
+    grid-column: 1 / 5;
+    grid-row: 1 / 3;
+    align-self: start;
+    transition:
+      transform 0.4s cubic-bezier(0.16, 1, 0.3, 1),
+      align-self 0.4s ease;
+
+    .logo-link {
+      display: inline-block;
+      width: 100%;
+      svg {
+        display: block;
+        width: 100%;
+        height: auto;
+      }
+    }
+  }
+
+  .menu-box {
+    grid-column: 6 / 13;
+    grid-row: 1 / 2;
+    align-self: start;
+    transition:
+      padding 0.4s cubic-bezier(0.16, 1, 0.3, 1),
+      align-self 0.4s ease;
+  }
+
+  .nav-list {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    list-style: none;
+    width: 100%;
+    padding: 0;
+    margin: 0;
+  }
+
+  .nav-item {
+    position: relative;
+
+    @each $key, $color in vars.$theme-colors {
+      &[data-color="#{$key}"] {
+        .dot-icon {
+          background-color: $color;
+        }
+      }
+    }
+  }
+
+  .nav-link {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    font-size: 0.85rem;
+    font-weight: 300;
+    text-transform: capitalize;
+    color: vars.$color-text;
+    text-decoration: none;
+
+    // Bottom padding creates a clean, intentional gap above the dot element layer
+    padding-bottom: 0.6rem;
+    transition: color 0.2s ease;
+
+    // Pinned to the absolute bottom-left corner of the text flow layout boundary
+    .dot-icon {
+      position: absolute;
+      bottom: -8px; // FIXED: Aligns the dot under the first character letter perfectly
+      left: 2px; // FIXED: Aligns the dot under the first character letter perfectly
+
+      // FIXED: Increased physical dot dimensions to a prominent 8px footprint
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      flex-shrink: 0;
+
+      // Default non-active state: hidden and scaled out of sight
+      opacity: 0;
+      transform: scale(0);
+      transform-origin: center center;
+      transition:
+        opacity 0.25s cubic-bezier(0.16, 1, 0.3, 1),
+        transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    // Hover State: Reveals the larger dot at full scale footprint size
+    &:hover {
+      color: vars.$color-muted;
+
+      .dot-icon {
+        opacity: 1;
+        transform: scale(1.4); // Pops out slightly larger on cursor hover state
+      }
+    }
+
+    // Active State: Locks dot into position at clean structural base size matching active route rules
+    &.is-active {
+      .dot-icon {
+        opacity: 1;
+        transform: scale(1.5);
+      }
+
+      // Maintain expansion scaling cleanly if user cursor moves across active index pages
+      // &:hover .dot-icon {
+      //   transform: scale(2.5);
+      // }
+    }
+
+    &--stack {
+      line-height: 1.3;
+    }
+  }
+
+  .description-box {
+    grid-column: 6 / 13;
+    grid-row: 2 / 3;
+    align-self: start;
+    max-height: 150px;
+    opacity: 1;
+    transition:
+      max-height 0.4s cubic-bezier(0.16, 1, 0.3, 1),
+      opacity 0.25s ease-out;
+  }
+
+  .site-description {
+    font-size: 1.15rem;
+    font-weight: 300;
+    line-height: 1.45;
+    color: vars.$color-muted;
+    margin: 0;
+    padding-right: 2rem;
+  }
+
+  @include fx.respond-to("mobile") {
+    .site-header {
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+      margin-bottom: 3rem;
+
+      &.is-scrolled {
+        gap: 0.75rem;
+
+        .logo-box {
+          transform: scale(0.8);
+        }
+      }
+    }
+
+    .nav-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1rem;
+    }
+
+    .nav-item.text-right {
+      text-align: left;
+      align-items: flex-start;
+    }
+
+    .site-description {
+      padding-right: 0;
+      font-size: 1.05rem;
+    }
+  }
+</style>

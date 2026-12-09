@@ -1,0 +1,552 @@
+---
+// src/components/Header.astro
+import hchLogo from "../assets/HCH Logo 3.svg?raw";
+import { Image } from "astro:assets";
+
+import thumbMountains from "../assets/homeimages/MKS00255.jpg";
+import thumbHills from "../assets/homeimages/MKS00151.jpg";
+import thumbFlora from "../assets/flora/20261108_flora_MKS00013.jpg";
+import thumbWorld from "../assets/homeimages/MKS00221.jpg";
+import thumbAbout from "../assets/homeimages/MKS00335.jpg";
+
+interface Props {
+  activePage?: string;
+  description?: string;
+}
+
+const {
+  activePage = "",
+  description = "Mountains, lakes and landscapes. The colours of nature mutate as the seasons revolve.",
+} = Astro.props;
+
+const menuLinks = [
+  {
+    name: "Mountains",
+    href: "/mountains/",
+    key: "mountains",
+    thumb: thumbMountains,
+  },
+  { name: "Hills", href: "/hills/", key: "hills", thumb: thumbHills },
+  { name: "Flora&Fauna", href: "/flora/", key: "flora", thumb: thumbFlora },
+  { name: "World", href: "/world/", key: "world", thumb: thumbWorld },
+  { name: "About", href: "/about/", key: "about", thumb: thumbAbout },
+];
+---
+
+<header class="site-header" id="site-header">
+  <div class="header-inner">
+    <div class="logo-box">
+      <a href="/" aria-label="Home" class="logo-link">
+        <Fragment set:html={hchLogo} />
+      </a>
+    </div>
+
+    <!-- Desktop Navigation -->
+    <nav class="menu-box desktop-only">
+      <ul class="nav-list">
+        {menuLinks.map((item) => (
+          <li class="nav-item" data-color={item.key}>
+            <a
+              href={item.href}
+              class={`nav-link ${activePage === item.key ? "is-active" : ""}`}
+            >
+              <span class="dot-icon" aria-hidden="true"></span>
+              {item.name}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+
+    <!-- Mobile Hamburger Toggle -->
+    <button
+      class="mobile-menu-toggle mobile-only"
+      id="menu-toggle"
+      aria-expanded="false"
+      aria-label="Toggle Navigation"
+    >
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        fill="none"
+        viewBox="0 -0.5 30 14"
+        class="hamburger-svg"
+      >
+        <path
+          stroke="#000"
+          stroke-width="1"
+          d="M0 .5h30M0 6.5h30M0 12.5h30"
+        ></path>
+      </svg>
+    </button>
+
+    <div class="description-box desktop-only">
+      <p class="site-description">{description}</p>
+    </div>
+  </div>
+</header>
+
+<!-- Fullscreen KO Collective Mobile Drawer -->
+<div class="mobile-overlay" id="mobile-overlay" aria-hidden="true">
+  <section class="ko-menu-grid">
+    {menuLinks.map((item) => (
+      <a
+        href={item.href}
+        data-color={item.key}
+        class={`ko-menu-band ${activePage === item.key ? "is-active" : ""}`}
+      >
+        <div class="ko-band-image">
+          <Image
+            src={item.thumb}
+            alt={item.name}
+            width={400}
+            height={500}
+            loading="eager"
+          />
+        </div>
+        <h2 class="ko-band-title">{item.name}</h2>
+      </a>
+    ))}
+  </section>
+</div>
+
+<script>
+  let cleanupHeaderListeners: (() => void) | null = null;
+
+  function initHeader() {
+    if (cleanupHeaderListeners) {
+      cleanupHeaderListeners();
+      cleanupHeaderListeners = null;
+    }
+
+    const header = document.getElementById("site-header");
+    const toggleBtn = document.getElementById("menu-toggle");
+    const overlay = document.getElementById("mobile-overlay");
+
+    if (!header) return;
+
+    let isTicking = false;
+    let rafId: number | null = null;
+
+    const syncScrollState = () => {
+      const currentScroll =
+        window.scrollY || document.documentElement.scrollTop || 0;
+
+      if (currentScroll > 40) {
+        header.classList.add("is-scrolled");
+      } else if (currentScroll < 15) {
+        header.classList.remove("is-scrolled");
+      }
+    };
+
+    const handleScroll = () => {
+      if (!isTicking) {
+        isTicking = true;
+        rafId = window.requestAnimationFrame(() => {
+          syncScrollState();
+          isTicking = false;
+          rafId = null;
+        });
+      }
+    };
+
+    // Sync initial state on page load (e.g. if scrolled or starting at top)
+    header.classList.remove("is-scrolled");
+    syncScrollState();
+
+    window.addEventListener("scroll", handleScroll, { passive: true });
+
+    const closeMenu = () => {
+      header.classList.remove("is-menu-open");
+      overlay?.classList.remove("is-open");
+      overlay?.setAttribute("aria-hidden", "true");
+      toggleBtn?.setAttribute("aria-expanded", "false");
+      document.body.style.overflow = "";
+    };
+
+    const handleToggleClick = () => {
+      if (!overlay || !toggleBtn) return;
+      const willOpen = !overlay.classList.contains("is-open");
+      if (willOpen) {
+        header.classList.add("is-menu-open");
+        overlay.classList.add("is-open");
+        overlay.setAttribute("aria-hidden", "false");
+        toggleBtn.setAttribute("aria-expanded", "true");
+        document.body.style.overflow = "hidden";
+      } else {
+        closeMenu();
+      }
+    };
+
+    const overlayLinks = overlay
+      ? Array.from(overlay.querySelectorAll("a"))
+      : [];
+    toggleBtn?.addEventListener("click", handleToggleClick);
+    overlayLinks.forEach((link) => {
+      link.addEventListener("click", closeMenu);
+    });
+
+    cleanupHeaderListeners = () => {
+      window.removeEventListener("scroll", handleScroll);
+      if (rafId !== null) {
+        window.cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+      isTicking = false;
+      toggleBtn?.removeEventListener("click", handleToggleClick);
+      overlayLinks.forEach((link) => {
+        link.removeEventListener("click", closeMenu);
+      });
+      document.body.style.overflow = "";
+    };
+  }
+
+  document.addEventListener("astro:page-load", initHeader);
+  document.addEventListener("astro:before-swap", () => {
+    if (cleanupHeaderListeners) {
+      cleanupHeaderListeners();
+      cleanupHeaderListeners = null;
+    }
+  });
+</script>
+
+<style lang="scss">
+  @use "sass:map";
+  @use "../styles/variables" as vars;
+  @use "../styles/mixins" as fx;
+
+  .site-header {
+    position: sticky;
+    top: 0;
+    z-index: 1005;
+    width: 100%;
+    height: 140px;
+    min-height: 140px;
+    background-color: transparent;
+    box-sizing: border-box;
+    pointer-events: none;
+
+    &.is-scrolled {
+      .header-inner {
+        padding-top: 0.5rem;
+        padding-bottom: 0.5rem;
+
+        &::before {
+          height: 60px;
+          border-bottom-color: rgba(vars.$color-text, 0.08);
+        }
+
+        .logo-box {
+          // Perfectly centers logo vertically within the 60px header row
+          grid-row: 1 / 2;
+          align-self: center;
+          transform: scale(0.35) translate3d(0, 0, 0);
+          transform-origin: left center;
+        }
+
+        .menu-box {
+          grid-row: 1 / 2;
+          align-self: center;
+          transform: translate3d(0, 0, 0);
+        }
+
+        .description-box {
+          grid-row: 2 / 3;
+          opacity: 0;
+          pointer-events: none;
+          transform: translate3d(0, -20px, 0);
+        }
+      }
+    }
+  }
+
+  .header-inner {
+    max-width: 1400px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: repeat(12, 1fr);
+    grid-template-rows: 40px auto;
+    row-gap: 1rem;
+    column-gap: 1.5rem;
+    padding: 1.5rem 2rem;
+    height: 100%;
+    box-sizing: border-box;
+    position: relative;
+
+    .logo-box,
+    .menu-box,
+    .mobile-menu-toggle {
+      pointer-events: auto;
+    }
+
+    &::before {
+      content: "";
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 140px;
+      background-color: #ffffff;
+      border-bottom: 1px solid transparent;
+      z-index: -1;
+      pointer-events: auto;
+      transition:
+        height 0.3s cubic-bezier(0.25, 1, 0.5, 1),
+        border-bottom-color 0.3s ease;
+    }
+  }
+
+  .logo-box {
+    grid-column: 1 / 5;
+    grid-row: 1 / 3;
+    align-self: start;
+    transform-origin: left top;
+    transition: transform 0.3s cubic-bezier(0.25, 1, 0.5, 1);
+    z-index: 2;
+
+    .logo-link {
+      display: inline-block;
+      width: 100%;
+      svg {
+        display: block;
+        width: 100%;
+        height: auto;
+      }
+    }
+  }
+
+  .menu-box {
+    grid-column: 6 / 13;
+    grid-row: 1 / 2;
+    align-self: start;
+    transition: transform 0.3s cubic-bezier(0.25, 1, 0.5, 1);
+  }
+
+  .description-box {
+    grid-column: 6 / 13;
+    grid-row: 2 / 3;
+    align-self: start;
+    opacity: 1;
+    margin-top: 0.5rem;
+    transition:
+      opacity 0.2s ease,
+      transform 0.3s ease;
+  }
+
+  .nav-list {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    list-style: none;
+    width: 100%;
+    padding: 0;
+    margin: 0;
+  }
+
+  .nav-item {
+    position: relative;
+    @each $key, $color in vars.$theme-colors {
+      &[data-color="#{$key}"] .dot-icon {
+        background-color: $color;
+      }
+    }
+  }
+
+  .nav-link {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    font-size: 0.85rem;
+    font-weight: 300;
+    text-transform: capitalize;
+    color: vars.$color-text;
+    text-decoration: none;
+    padding-bottom: 0.6rem;
+
+    .dot-icon {
+      position: absolute;
+      bottom: -8px;
+      left: 2px;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      opacity: 0;
+      transform: scale(0);
+      transition:
+        opacity 0.2s ease,
+        transform 0.2s ease;
+    }
+
+    &:hover,
+    &.is-active {
+      color: vars.$color-muted;
+      .dot-icon {
+        opacity: 1;
+        transform: scale(1.5);
+      }
+    }
+  }
+
+  .site-description {
+    font-size: 1.15rem;
+    font-weight: 300;
+    line-height: 1.45;
+    color: vars.$color-muted;
+    margin: 0;
+  }
+
+  .desktop-only {
+    display: none;
+    @media (min-width: 769px) {
+      display: grid;
+    }
+  }
+
+  .menu-box.desktop-only {
+    display: block;
+    @media (max-width: 768px) {
+      display: none;
+    }
+  }
+
+  .mobile-only {
+    display: flex;
+    @media (min-width: 769px) {
+      display: none !important;
+    }
+  }
+
+  @include fx.respond-to("mobile") {
+    .site-header {
+      height: 72px;
+      min-height: 72px;
+
+      &.is-scrolled {
+        .header-inner::before {
+          height: 60px;
+        }
+      }
+    }
+
+    .header-inner {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0.75rem 1.25rem;
+
+      &::before {
+        height: 72px;
+      }
+    }
+
+    .logo-box {
+      width: 140px;
+      transform: none !important;
+    }
+  }
+
+  .mobile-menu-toggle {
+    background: none;
+    border: none;
+    cursor: pointer;
+    padding: 0.5rem;
+    z-index: 1006;
+    align-items: center;
+    justify-content: center;
+
+    .hamburger-svg {
+      display: block;
+      width: 30px;
+      height: 14px;
+      overflow: visible;
+      transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+
+      path {
+        shape-rendering: crispEdges;
+      }
+    }
+  }
+
+  .site-header.is-menu-open .mobile-menu-toggle {
+    .hamburger-svg {
+      transform: rotate(90deg);
+    }
+  }
+
+  .mobile-overlay {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100dvh;
+    background-color: #ffffff;
+    z-index: 1000;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition:
+      opacity 0.35s cubic-bezier(0.16, 1, 0.3, 1),
+      visibility 0.35s ease;
+
+    &.is-open {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+    }
+  }
+
+  .ko-menu-grid {
+    display: grid;
+    grid-template-rows: repeat(5, 1fr);
+    height: calc(100dvh - 20vh);
+    margin-top: 20vh;
+    width: 100%;
+  }
+
+  .ko-menu-band {
+    display: flex;
+    align-items: flex-start;
+    width: 100%;
+    height: 100%;
+    text-decoration: none;
+    overflow: hidden;
+    container-type: size;
+    color: #ffffff;
+    transition: filter 0.25s ease;
+
+    @each $key, $color in vars.$theme-colors {
+      &[data-color="#{$key}"] {
+        background-color: $color;
+      }
+    }
+
+    &:active,
+    &:hover {
+      filter: brightness(0.95);
+    }
+  }
+
+  .ko-band-image {
+    position: relative;
+    height: 100cqh;
+    aspect-ratio: 0.8 / 1;
+    flex-shrink: 0;
+    overflow: hidden;
+    background-color: #f4f3ef;
+
+    img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: 50% 50%;
+    }
+  }
+
+  .ko-band-title {
+    margin: 0;
+    padding: 1rem 1.25rem;
+    font-size: 1rem;
+    font-weight: 400;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #ffffff;
+  }
+</style>

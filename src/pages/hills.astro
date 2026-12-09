@@ -1,0 +1,52 @@
+---
+// src/pages/compare.astro
+import Layout from "../layouts/Layout.astro";
+import Header from "../components/Header.astro";
+import Footer from "../components/Footer.astro";
+import type { ImageMetadata } from "astro";
+import HillsAnimeSlider from "../components/HillsAnimeSlider.astro";
+const pageDesc = "The hills are alive. And they flow with the seasons.";
+const leftModules = import.meta.glob<{ default: ImageMetadata }>(
+  "../assets/hills/left/*.{jpg,JPG,jpeg,JPEG,png,PNG,webp,WEBP}",
+  { eager: true }
+);
+
+const rightModules = import.meta.glob<{ default: ImageMetadata }>(
+  "../assets/hills/right/*.{jpg,JPG,jpeg,JPEG,png,PNG,webp,WEBP}",
+  { eager: true }
+);
+
+function sortAndExtractImages(
+  modules: Record<string, { default: ImageMetadata }>
+): ImageMetadata[] {
+  return Object.entries(modules)
+    .sort(([pathA], [pathB]) => pathA.localeCompare(pathB, undefined, { numeric: true }))
+    .map(([, mod]) => mod.default);
+}
+
+const leftSlides: ImageMetadata[] = sortAndExtractImages(leftModules);
+const rightSlides: ImageMetadata[] = sortAndExtractImages(rightModules);
+
+---
+
+<Layout
+  pageTitle="Hills — High Country Hues"
+description={pageDesc}
+  dotColor="#d97742"
+  faviconFile="favicon-hills.svg"
+>
+  <!-- Active tab highlights under flora color parameter -->
+  <Header activePage="hills" description={pageDesc} slot="header"  />
+
+  <main class="hills-page-main">
+  <HillsAnimeSlider perspective="left" slides={leftSlides} />
+  <HillsAnimeSlider perspective="right" slides={rightSlides} />
+</main>
+  <Footer slot="footer" />
+</Layout>
+
+<style lang="scss">
+  @use "../styles/variables" as vars;
+
+  
+</style>

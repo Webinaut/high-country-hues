@@ -1,16 +1,120 @@
 ---
+import type { ImageMetadata } from "astro";
+import Layout from "../layouts/Layout.astro";
+import Header from "../components/Header.astro";
+import Footer from "../components/Footer.astro";
+import BeforeAfter from "../components/BeforeAfter.astro";
+
+import img1 from "../assets/mountains/20261108_mountains_MKS00003.jpg";
+import img2 from "../assets/mountains/20261206_mountains_MKS00002.jpg";
+import img3 from "../assets/hills/left/20261108_hills_MKS00004.jpg";
+import img4 from "../assets/hills/left/20261206_hills_MKS00005.jpg";
+import img5 from "../assets/hills/right/20261108_hills_MKS00005.jpg";
+import img6 from "../assets/hills/right/20261206_hills_MKS00003.jpg";
+
+function extractFileDate(img: string | ImageMetadata): string | null {
+  const raw = typeof img === "string" ? img : img.src;
+  const filename = raw.split("/").pop()?.split("?")[0] ?? "";
+  const match = filename.match(/^(\d{8})/);
+  return match ? match[1] : null;
+}
+
+function formatSeasonDateLabel(
+  season: string,
+  img: string | ImageMetadata,
+): string {
+  const yyyymmdd = extractFileDate(img);
+  return yyyymmdd ? `${season} - ${yyyymmdd}` : season;
+}
 ---
 
-<html lang="en">
-	<head>
-		<meta charset="utf-8" />
-		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-		<link rel="icon" href="/favicon.ico" />
-		<meta name="viewport" content="width=device-width" />
-		<meta name="generator" content={Astro.generator} />
-		<title>Astro</title>
-	</head>
-	<body>
-		<h1>Astro</h1>
-	</body>
-</html>
+<Layout
+  pageTitle="High Country Hues"
+  dotColor="#ffffff"
+  faviconFile="favicon-home.svg"
+>
+  <Header activePage="home" slot="header" />
+
+  <div class="comparison-page-container">
+    <div class="slider-wrapper">
+      <h2>Mountains and Lake View</h2>
+      <BeforeAfter
+        beforeImg={img1}
+        beforeAlt={formatSeasonDateLabel("Spring", img1)}
+        afterImg={img2}
+        afterAlt={formatSeasonDateLabel("Summer", img2)}
+        beforeLabel={formatSeasonDateLabel("Spring", img1)}
+        afterLabel={formatSeasonDateLabel("Summer", img2)}
+      />
+    </div>
+
+    <div class="slider-wrapper">
+      <h2>Hills View - Left</h2>
+
+      <BeforeAfter
+        beforeImg={img3}
+        beforeAlt={formatSeasonDateLabel("Spring", img3)}
+        afterImg={img4}
+        afterAlt={formatSeasonDateLabel("Summer", img4)}
+        beforeLabel={formatSeasonDateLabel("Spring", img3)}
+        afterLabel={formatSeasonDateLabel("Summer", img4)}
+      />
+    </div>
+
+    <div class="slider-wrapper">
+      <h2>Hills View - Right</h2>
+      <BeforeAfter
+        beforeImg={img5}
+        beforeAlt={formatSeasonDateLabel("Spring", img5)}
+        afterImg={img6}
+        afterAlt={formatSeasonDateLabel("Autumn", img6)}
+        beforeLabel={formatSeasonDateLabel("Spring", img5)}
+        afterLabel={formatSeasonDateLabel("Summer", img6)}
+      />
+    </div>
+  </div>
+
+  <Footer slot="footer" />
+</Layout>
+
+<style lang="scss">
+  @use "../styles/variables" as vars;
+
+  .comparison-page-section {
+    width: 100%;
+    margin-top: 2rem;
+    padding: 2rem 1rem 4rem 1rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+  }
+
+  .comparison-page-container {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin: 4rem 0;
+    gap: 2.5rem;
+  }
+
+  .slider-wrapper {
+    width: 100%;
+    // max-width: calc(68vh * (1535 / 955));
+    max-width: calc(80vh * (1535 / 955));
+    margin: 0 auto;
+    box-sizing: border-box;
+  }
+
+  @media screen and (max-width: 768px) {
+    .comparison-page-section {
+      padding: 2rem 1rem;
+    }
+
+    .slider-wrapper {
+      max-width: 100%;
+    }
+  }
+</style>

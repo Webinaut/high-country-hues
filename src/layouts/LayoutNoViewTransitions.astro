@@ -1,0 +1,63 @@
+---
+// src/layouts/Layout.astro
+interface Props {
+  pageTitle?: string;
+  description?: string;
+  dotColor?: string;
+  faviconFile?: string;
+}
+
+const {
+  pageTitle = "High Country Hues",
+  description = "Mountains, lakes and landscapes.",
+  dotColor = "#ffffff",
+  faviconFile = "favicon-home.svg",
+} = Astro.props;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content={description} />
+    <link rel="icon" type="image/svg+xml" href={`/${faviconFile}`} />
+    <title>{pageTitle}</title>
+  </head>
+  <body>
+    <!-- 
+      THE STICKY LANDING PAD: Wrapping the slot inside this relative container 
+      forces the sticky positioning calculations to lock correctly onto the body element tree
+    -->
+    <div class="global-header-wrapper">
+      <slot name="header" />
+    </div>
+
+    <slot />
+
+    <slot name="footer" />
+  </body>
+</html>
+
+<style lang="scss" is:global define:vars={{ dotColor }}>
+  @use "../styles/main";
+
+  body {
+    padding: 0;
+    margin: 0;
+    background-color: #ffffff;
+  }
+
+  // 1. Give the wrapper immediate structural sticky privileges
+  .global-header-wrapper {
+    position: sticky;
+    top: 0;
+    z-index: 9999;
+    width: 100%;
+  }
+
+  main {
+    background-color: var(--dotColor) !important;
+    transition: background-color 0.3s ease;
+  }
+</style>

@@ -1,0 +1,149 @@
+---
+// src/components/TravelMain.astro
+import { Image } from "astro:assets";
+import type { ImageMetadata } from "astro";
+
+// Dynamically load all travel photography assets
+const imagesModules = import.meta.glob<{ default: ImageMetadata }>(
+  "../assets/travel/*.{jpg,jpeg,png,webp}",
+  { eager: true }
+);
+
+const travelImages = Object.values(imagesModules).map((mod) => mod.default);
+---
+
+<main class="travel-section">
+  <div class="travel-container">
+    <div class="magazine-grid">
+      {
+        travelImages.map((imgSrc, index) => {
+          const isFeature = index % 5 === 0;
+          const isVertical = index % 3 === 1;
+
+          return (
+            <figure class={`magazine-item ${isFeature ? "span-full" : ""} ${isVertical ? "span-vertical" : ""}`}>
+              <div class="image-frame">
+                <Image
+                  src={imgSrc}
+                  alt={`High Country Travel view ${index + 1}`}
+                  width={1535}
+                  height={955}
+                  class="magazine-photo"
+                  loading={index < 2 ? "eager" : "lazy"}
+                />
+
+                            </div>
+
+              <figcaption class="magazine-caption">
+                <span class="caption-index">0{index + 1}</span>
+                <span class="caption-text">Alpine Field Notes</span>
+              </figcaption>            </figure>
+          );
+        })
+      }
+    </div>
+  </div>
+</main>
+
+<style lang="scss">
+  @use "../styles/variables" as vars;
+
+  .travel-section {
+    width: 100%;
+    padding: 4rem 1.5rem 10rem 1.5rem;
+    box-sizing: border-box;
+    display: flex;
+    justify-content: center;
+  }
+
+  .travel-container {
+    width: 100%;
+    max-width: 1400px;
+  }
+
+  .magazine-grid {
+    display: grid;
+    grid-template-columns: repeat(12, 1fr);
+    gap: 3rem 2rem;
+
+    @media (max-width: 768px) {
+      display: flex;
+      flex-direction: column;
+      gap: 2.5rem;
+    }
+  }
+
+  .magazine-item {
+    margin: 0;
+    grid-column: span 6;
+
+    &.span-full {
+      grid-column: 1 / -1;
+    }
+
+    &.span-vertical {
+      grid-column: span 6;
+      .image-frame {
+        aspect-ratio: 4 / 5;
+      }
+    }
+
+    &:nth-child(4n + 3) {
+      grid-column: span 7;
+    }
+
+    &:nth-child(4n + 4) {
+      grid-column: span 5;
+    }
+  }
+
+  .image-frame {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 10;
+    overflow: hidden;
+    border-radius: 4px 4px 0 0; // 4px border radius on image container
+    background-color: #f4f3ef;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.04);
+    transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+
+    // &:hover {
+    //   transform: translateY(-4px);
+    //   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.08);
+
+    //   .magazine-photo {
+    //     transform: scale(1.03);
+    //   }
+    // }
+  }
+
+
+  .magazine-photo {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .magazine-caption {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    // margin-top: 0.75rem;
+    padding: 0.75rem 1rem;
+    background-color: #ffffff; // Clean white background for caption box
+    border-radius: 0 0 4px 4px; // 4px border radius matching the image frame
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.02);
+    font-size: 0.8rem;
+    font-weight: 300;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: vars.$color-muted;
+
+    .caption-index {
+      font-weight: 400;
+      color: vars.$color-text;
+    }
+  }
+</style>

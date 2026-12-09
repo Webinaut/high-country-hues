@@ -1,0 +1,171 @@
+---
+// src/components/AboutMain.astro
+import { Image } from "astro:assets";
+import img1 from "../assets/aboutimages/MS-season-spring.svg";
+import img2 from "../assets/aboutimages/MS-season-summer.svg";
+import img3 from "../assets/aboutimages/MS-season-autumn.svg";
+import img4 from "../assets/aboutimages/MS-season-winter.svg";
+
+const martImages = [
+  {
+    src: img1,
+    alt: "Spring",
+    width: 1535,
+    height: 955,
+    class: "pure-img slider__slide",
+  },
+  {
+    src: img2,
+    alt: "Summer",
+    width: 1535,
+    height: 955,
+    class: "pure-img slider__slide",
+  },
+  {
+    src: img3,
+    alt: "Autumn",
+    width: 1535,
+    height: 955,
+    class: "pure-img slider__slide",
+  },
+  {
+    src: img4,
+    alt: "Winter",
+    width: 1535,
+    height: 955,
+    class: "pure-img slider__slide",
+  },
+];
+---
+
+<main class="about-page-section">
+  <div class="pure-g container">
+    <div class="pure-u-1 pure-u-lg-1-2 about-content">
+      <h2>About This Project</h2>
+      <p>
+        Living on the banks of Lake Eildon near Mansfield, you quickly see that
+        the Victorian High Country doesn't change quietly.{" "}
+        <b>High Country Hues</b> began as a way of paying closer attention to
+        that dramatic metamorphosis—returning to the exact same vantage points
+        every fortnight over a year to record how light and weather transform
+        our patch in the country.
+      </p>
+      <p>
+        Photography is about finding beauty in stillness. Capturing the same
+        mountain range and rolling hills on a two-week schedule reveals the
+        rhythm of the seasons, from the first emerald shoots of spring to the
+        sun-baked gold of late summer.
+      </p>
+      <p>
+        Presenting these frames online taps into my other creative passion:
+        front-end web development. I love building clean, minimalistic spaces
+        where technology steps back and lets the imagery shine through.
+        Hand-coded from the ground up, this site is a living archive, combining
+        consistency behind the lens with customised design on screen.
+      </p>
+    </div>
+
+    <div class="pure-u-1 pure-u-lg-1-2 slider">
+      {martImages.map((image) => (
+        <Image
+          src={image.src}
+          alt={image.alt}
+          width={image.width}
+          height={image.height}
+          class={image.class}
+        />
+      ))}
+    </div>
+  </div>
+</main>
+
+<style lang="scss">
+  @use "../styles/variables" as vars;
+  @use "../styles/mixins" as fx;
+
+  .about-page-section {
+    width: 100%;
+    padding: 1rem;
+    margin-top: 2rem;
+    box-sizing: border-box;
+  }
+
+  .container {
+    background-color: vars.$color-bg;
+    padding: 1rem;
+    align-items: center; /* Vertically centres text and slider on desktop */
+  }
+
+  .about-content {
+    padding: 1rem;
+    box-sizing: border-box;
+  }
+
+  /* Pure CSS responsive image class */
+  .pure-img {
+    display: block;
+    max-width: 100%;
+    width: 100%;
+    height: auto;
+    box-sizing: border-box;
+    padding: 0;
+
+    @media (min-width: 64em) {
+      padding: 1rem;
+    }
+  }
+
+  .slider {
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+
+    &__slide {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      opacity: 0;
+      transform: translate3d(0, 0, 0);
+      backface-visibility: hidden;
+      will-change: opacity;
+
+      /* First slide stays in normal flow so .pure-img sets the exact width & height */
+      &:first-child {
+        position: relative;
+        inset: auto;
+        height: auto;
+        opacity: 1;
+      }
+    }
+  }
+</style>
+
+<script>
+  import { createTimeline } from "animejs";
+
+  function animateImagesSequentially() {
+    const slides = document.querySelectorAll(".slider__slide");
+    if (slides.length < 2) return;
+
+    const fadeDuration = 800;
+    const holdDuration = 2200;
+
+    const tl = createTimeline({
+      loop: true,
+      defaults: {
+        duration: fadeDuration,
+        ease: "inOutQuad",
+      },
+    });
+
+    tl.add(slides[1], { opacity: [0, 1] }, holdDuration);
+    tl.add(slides[2], { opacity: [0, 1] }, `+=${holdDuration}`);
+    tl.add(slides[3], { opacity: [0, 1] }, `+=${holdDuration}`);
+    tl.set([slides[1], slides[2]], { opacity: 0 }, `+=${holdDuration}`);
+    tl.add(slides[3], { opacity: [1, 0] });
+  }
+
+  animateImagesSequentially();
+</script>

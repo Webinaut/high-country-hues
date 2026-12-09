@@ -1,0 +1,293 @@
+---
+// src/components/WorldMain.astro
+import { Image } from "astro:assets";
+import type { ImageMetadata } from "astro";
+
+interface CountryCaptionConfig {
+  title: string;
+  photos: string[];
+  // Optional per-image width (e.g. "35%", "65%", or "28rem") on desktop
+  photoWidths?: string[];
+}
+
+interface CountryRowItem {
+  img: ImageMetadata;
+  alt: string;
+  desktopWidth?: string;
+}
+
+interface CountryRow {
+  folderSlug: string;
+  countryLabel: string;
+  captionText: string;
+  items: CountryRowItem[];
+  count: 2 | 3;
+}
+
+// Edit country titles, photo captions, and optional per-image widths here
+const countryCaptions: Record<string, CountryCaptionConfig> = {
+  belgium2019: {
+    title: "Belgium",
+    photos: ["Bruges"],
+    photoWidths: ["52%", "48%"],
+  },
+  fiji2018: {
+    title: "Fiji 2018",
+    photos: ["Coral Coast", "Yasawa Lagoon", "Nadi Highlands"],
+    photoWidths: ["30%", "40%", "30%"],
+  },
+  mauritius2025: {
+    title: "Mauritius 2025",
+    photos: ["Le Morne", "Chamarel Hills", "Grand Baie"],
+  },
+  "netherlands-germany2019": {
+    title: "Netherlands & Germany 2019",
+    photos: ["Amsterdam Canals", "Rhine Valley"],
+    photoWidths: ["55%", "45%"],
+  },
+  "newzealand-north-island-2024": {
+    title: "New Zealand North Island 2024",
+    photos: ["Rotorua Geothermal", "Tongariro Crossing"],
+  },
+  "newzealand-south-island-2024": {
+    title: "New Zealand South Island 2024",
+    photos: ["Milford Sound", "Lake Wanaka", "Aoraki Mount Cook"],
+  },
+  portugal2023: {
+    title: "Portugal 2023",
+    photos: ["Lisbon Alfama", "Douro Valley", "Sintra Coast"],
+  },
+  scandinavia2023: {
+    title: "Scandinavia 2023",
+    photos: ["Oslo Fjord", "Bergen Harbour", "Stockholm Archipelago"],
+  },
+};
+
+const imagesModules = import.meta.glob<{ default: ImageMetadata }>(
+  "../assets/world/**/*.{jpg,JPG,jpeg,JPEG,png,PNG,webp,WEBP}",
+  { eager: true },
+);
+
+function fallbackCountryName(slug: string): string {
+  return slug
+    .replace(/[-_]+/g, " ")
+    .replace(/([a-zA-Z]+)(\d{4})$/, "$1 $2")
+    .trim();
+}
+
+const groupedByFolder = new Map<string, ImageMetadata[]>();
+
+const sortedEntries = Object.entries(imagesModules).sort(([pathA], [pathB]) =>
+  pathA.localeCompare(pathB, undefined, { numeric: true }),
+);
+
+for (const [filePath, mod] of sortedEntries) {
+  const match = filePath.match(/(?:^|\.\.|\/)assets\/world\/([^/]+)\/[^/]+$/);
+  if (!match) continue;
+
+  const folderSlug = match[1];
+  const existing = groupedByFolder.get(folderSlug) ?? [];
+  existing.push(mod.default);
+  groupedByFolder.set(folderSlug, existing);
+}
+
+const rows: CountryRow[] = [];
+let takeTwo = true;
+
+for (const [folderSlug, folderImages] of groupedByFolder.entries()) {
+  if (folderImages.length === 0) continue;
+
+  const targetCount: 2 | 3 = takeTwo ? 2 : 3;
+  const selectedImages = folderImages.slice(
+    0,
+    Math.min(targetCount, folderImages.length),
+  );
+
+  const config = countryCaptions[folderSlug];
+  const countryLabel = config?.title ?? fallbackCountryName(folderSlug);
+  const photoLabels = selectedImages.map(
+    (_, idx) => config?.photos[idx] ?? `Photo ${idx + 1}`,
+  );
+  const captionText = [countryLabel, ...photoLabels].join(" · ");
+
+  const items: CountryRowItem[] = selectedImages.map((img, idx) => ({
+    img,
+    alt: config?.photos[idx] ?? `${countryLabel} — photo ${idx + 1}`,
+    desktopWidth: config?.photoWidths?.[idx],
+  }));
+
+  rows.push({
+    folderSlug,
+    countryLabel,
+    captionText,
+    items,
+    count: targetCount,
+  });
+
+  takeTwo = !takeTwo;
+}
+
+let globalIndex = 0;
+---
+
+<main class="world-section">
+  <div class="world-container">
+    <div class="flex-editorial-feed">
+      {rows.map((row) => (
+        <section class="country-group" data-country={row.folderSlug}>
+          <div class={`flex-row ${row.count === 2 ? "row-two" : "row-three"}`}>
+            {row.items.map((item, colIndex) => {
+              const index = globalIndex++;
+              const isFirstInRow = colIndex === 0;
+              const customStyle = item.desktopWidth
+                ? `--card-width: ${item.desktopWidth};`
+                : undefined;
+
+              return (
+                <article
+                  class:list={[
+                    "editorial-card",
+                    { "has-custom-width": Boolean(item.desktopWidth) },
+                  ]}
+                  style={customStyle}
+                >
+                  <div class="image-frame">
+                    <Image
+                      src={item.img}
+                      alt={item.alt}
+                      width={item.img.width}
+                      height={item.img.height}
+                      class="editorial-photo"
+                      loading={index < 2 ? "eager" : "lazy"}
+                    />
+                  </div>
+
+                  {isFirstInRow && (
+                    <div class="caption-box">
+                      <p class="caption-summary">{row.captionText}</p>
+                    </div>
+                  )}
+                </article>
+              );
+            })}
+          </div>
+        </section>
+      ))}
+    </div>
+  </div>
+</main>
+
+<style lang="scss">
+  @use "../styles/variables" as vars;
+
+  .world-section {
+    width: 100%;
+    padding: 4rem 0 8rem;
+    margin: 2rem 0 0;
+    box-sizing: border-box;
+  }
+
+  .world-container {
+    width: 100%;
+    margin: 0;
+    padding: 0;
+  }
+
+  .flex-editorial-feed {
+    display: flex;
+    flex-direction: column;
+    gap: 5rem;
+    width: 100%;
+
+    @media (min-width: 768px) {
+      gap: 6.5rem;
+    }
+  }
+
+  .country-group {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+  }
+
+  .flex-row {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+
+    @media (min-width: 768px) {
+      flex-direction: row;
+      align-items: center;
+      gap: 0;
+
+      &.row-two .editorial-card:not(.has-custom-width) {
+        flex: 0 0 50%;
+        width: 50%;
+        max-width: 50%;
+      }
+
+      &.row-three .editorial-card:not(.has-custom-width) {
+        flex: 0 0 33.3333%;
+        width: 33.3333%;
+        max-width: 33.3333%;
+      }
+
+      .editorial-card.has-custom-width {
+        flex: 0 0 var(--card-width);
+        width: var(--card-width);
+        max-width: var(--card-width);
+      }
+    }
+  }
+
+  .editorial-card {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+  }
+
+  .image-frame {
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+  }
+
+  .editorial-photo {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  .caption-box {
+    display: block;
+    width: 100%;
+    padding: 1rem;
+    margin: 0;
+    box-sizing: border-box;
+    position: relative;
+    z-index: 2;
+    background-color: vars.$color-bg;
+  }
+
+  .caption-summary {
+    display: block;
+    margin: 0;
+    font-size: 0.85rem;
+    font-weight: 300;
+    line-height: 1.4;
+    letter-spacing: 0.04em;
+    color: vars.$color-muted;
+    opacity: 1;
+    visibility: visible;
+    text-align: left;
+  }
+</style>

@@ -1,0 +1,202 @@
+---
+// src/components/HomeMain.astro
+import { Image } from "astro:assets";
+
+// Import local images from your project asset structure
+import img1 from "../assets/homeimages/MKS00255.jpg";
+import img2 from "../assets/homeimages/MKS00151.jpg";
+import img3 from "../assets/homeimages/MKS00221.jpg";
+import img4 from "../assets/homeimages/MKS00335.jpg";
+
+const projects = [
+  {
+    location: "eildon",
+    title: "sunrise - november 1st",
+    size: "right",
+    src: img1,
+    alt: "Eildon project thumbnail",
+  },
+  {
+    location: "eildon",
+    title: "kookaburra",
+    size: "left",
+    src: img2,
+    alt: "Eildon project snapshot",
+  },
+  {
+    location: "bruges",
+    title: "swans",
+    size: "right",
+    src: img3,
+    alt: "Belgium project asset",
+  },
+  {
+    location: "berlin",
+    title: "tiergarten",
+    size: "left",
+    src: img4,
+    alt: "Berlin project portrait",
+  },
+];
+---
+
+<main class="home-page-section">
+  <div class="home-page-grid">
+    {
+      projects.map((project) => (
+        <article class={`project-card project-card--${project.size}`}>
+          <div class="image-viewport">
+            <Image
+              src={project.src}
+              alt={project.alt}
+              widths={[480, 800, 1200, 1920]}
+              sizes={`(max-width: 768px) 100vw, ${project.size === "full" ? "100vw" : "50vw"}`}
+              class="project-image"
+            />
+          </div>
+          <div class="project-meta">
+            <h2 class="project-location">{project.location}</h2>
+            <h3 class="project-title">{project.title}</h3>
+          </div>
+        </article>
+      ))
+    }
+  </div>
+</main>
+
+<style lang="scss">
+  @use "../styles/variables" as vars;
+  @use "../styles/mixins" as fx;
+
+  .home-page-section {
+    width: 100%;
+    padding-top: 2rem;
+  }
+
+  // Consistent 12-Column Layout Engine
+  .home-page-grid {
+    display: grid;
+    grid-template-columns: repeat(12, 1fr);
+    row-gap: 6rem;
+    column-gap: 1.5rem;
+    width: 100%;
+  }
+
+  .project-card {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+
+    // --- Grid Track Assignments & Side-by-Side Meta Positioning ---
+    &--full {
+      grid-column: 1 / 13;
+      .project-image {
+        aspect-ratio: 16 / 9;
+      }
+    }
+
+    &--left {
+      grid-column: 1 / 13;
+
+      @media (min-width: 769px) {
+        display: grid;
+        grid-template-columns: 1fr 220px; // Image takes primary space, meta pinned to right side
+        align-items: flex-start;
+
+        .project-meta {
+          text-align: left;
+          padding-bottom: 0.5rem;
+        }
+      }
+    }
+
+    &--right {
+      grid-column: 1 / 13;
+
+      @media (min-width: 769px) {
+        display: grid;
+        grid-template-columns: 220px 1fr; // Meta pinned to left side, image takes primary space
+        align-items: flex-start;
+
+        .image-viewport {
+          order: 2; // Move image after meta
+        }
+
+        .project-meta {
+          order: 1; // Position meta to the left of image
+          text-align: right;
+          padding-bottom: 0.5rem;
+        }
+      }
+
+      .project-image {
+        aspect-ratio: 16 / 9;
+      }
+    }
+  }
+
+  .image-viewport {
+    width: 100%;
+    overflow: hidden;
+    background-color: vars.$color-surface;
+
+    .project-image {
+      width: 100%;
+      height: auto;
+      object-fit: cover;
+      display: block;
+      transition: transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    &:hover .project-image {
+      transform: scale(1.015);
+    }
+  }
+
+  .project-meta {
+    .project-location {
+      font-size: 0.95rem;
+      font-weight: 300;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: vars.$color-text;
+      margin-bottom: 0.25rem;
+    }
+
+    .project-title {
+      font-size: 0.9rem;
+      font-weight: 300;
+      color: vars.$color-muted;
+      text-transform: capitalize;
+      margin-top: 0;
+    }
+  }
+
+  // Mobile Compacting Fallback System
+  @include fx.respond-to("mobile") {
+    .home-page-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 3.5rem;
+    }
+
+    .project-card {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+
+      .image-viewport {
+        order: 1 !important;
+      }
+
+      .project-meta {
+        order: 2 !important;
+        text-align: left !important;
+      }
+
+      .project-image {
+        aspect-ratio: 4 / 5 !important;
+      }
+    }
+  }
+</style>

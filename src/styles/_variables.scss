@@ -1,0 +1,49 @@
+@use "sass:map";
+// Brand Design Tokens
+$color-bg: #ffffff;
+$color-white: #ffffff;
+$color-text: #000000;
+$color-muted: #666666;
+$color-surface: #f5f5f5;
+$color-surface-hover: #eaeaea;
+
+$home-color: #ffffff;
+$mountains-color: #4a7c59; // Earthy Alpine Green
+$hills-color: #d97742; // Warm Amber / Ochre
+$flora-color: #3b6978; // Deep Slate Blue
+$world-color: #b45309; // Rich Terracotta
+$about-color: #6b7280; // Muted Neutral Slate
+
+// 1. FIXED: Group tokens together into a map collection for your loop to iterate over
+$theme-colors: (
+  "home": $home-color,
+  "mountains": $mountains-color,
+  "hills": $hills-color,
+  "flora": $flora-color,
+  "world": $world-color,
+  "about": $about-color,
+);
+
+:root {
+  --home-color: #{$home-color};
+  --mountains-color: #{$mountains-color};
+  --hills-color: #{$hills-color};
+  --flora-color: #{$flora-color};
+  --world-color: #{$world-color};
+  --about-color: #{$about-color};
+}
+
+// Map the new font stack with clean system fallbacks
+$font-sans:
+  "Ivory Mono LL",
+  system-ui,
+  -apple-system,
+  sans-serif;
+
+$space-global: 2rem;
+$space-global-mobile: 1rem;
+
+$breakpoints: (
+  "mobile": 768px,
+  "tablet": 1024px,
+);

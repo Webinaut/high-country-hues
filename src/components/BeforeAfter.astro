@@ -1,0 +1,340 @@
+---
+// src/components/BeforeAfter.astro
+import type { ImageMetadata } from "astro";
+import { Image } from "astro:assets";
+
+interface Props {
+  beforeImg: string | ImageMetadata;
+  beforeAlt?: string;
+  afterImg: string | ImageMetadata;
+  afterAlt?: string;
+  beforeLabel?: string;
+  afterLabel?: string;
+}
+
+const {
+  beforeImg,
+  beforeAlt = "Before composition mapping",
+  afterImg,
+  afterAlt = "After composition mapping",
+  beforeLabel,
+  afterLabel,
+} = Astro.props;
+
+const width = 1535;
+const height = 955;
+const hasCaptions = Boolean(beforeLabel || afterLabel);
+---
+
+<figure class="before-after-wrapper">
+  <div class="comparison-slider" data-before-after>
+    <div class="image-layer image-after">
+      {typeof afterImg === "string" ? (
+        <img
+          src={afterImg}
+          alt={afterAlt}
+          width={width}
+          height={height}
+          class="slider__img"
+          draggable="false"
+        />
+      ) : (
+        <Image
+          src={afterImg}
+          alt={afterAlt}
+          width={width}
+          height={height}
+          class="slider__img"
+          draggable="false"
+        />
+      )}
+    </div>
+
+    <div class="image-layer image-before" data-before-layer>
+      <div class="before-image-inner" data-before-inner>
+        {typeof beforeImg === "string" ? (
+          <img
+            src={beforeImg}
+            alt={beforeAlt}
+            width={width}
+            height={height}
+            class="slider__img"
+            draggable="false"
+          />
+        ) : (
+          <Image
+            src={beforeImg}
+            alt={beforeAlt}
+            width={width}
+            height={height}
+            class="slider__img"
+            draggable="false"
+          />
+        )}
+      </div>
+    </div>
+
+    <div class="slider-handle" data-slider-handle>
+      <div class="handle-line"></div>
+      <div class="handle-button">
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="m18 8 4 4-4 4M6 16l-4-4 4-4"></path>
+        </svg>
+      </div>
+      <div class="handle-line"></div>
+    </div>
+  </div>
+
+  {hasCaptions && (
+    <figcaption class="comparison-captions">
+      <span class="caption-left">{beforeLabel ?? ""}</span>
+      <span class="caption-right">{afterLabel ?? ""}</span>
+    </figcaption>
+  )}
+</figure>
+
+<script>
+  let beforeAfterCleanups: Array<() => void> = [];
+
+  function cleanupBeforeAfterSliders() {
+    beforeAfterCleanups.forEach((cleanup) => cleanup());
+    beforeAfterCleanups = [];
+  }
+
+  function initBeforeAfterInstance(slider: HTMLElement): () => void {
+    const beforeLayer = slider.querySelector<HTMLElement>(
+      "[data-before-layer]",
+    );
+    const beforeInner = slider.querySelector<HTMLElement>(
+      "[data-before-inner]",
+    );
+    const handle = slider.querySelector<HTMLElement>("[data-slider-handle]");
+
+    if (!beforeLayer || !beforeInner || !handle) return () => {};
+
+    let isDragging = false;
+
+    const syncInnerWidth = () => {
+      const rect = slider.getBoundingClientRect();
+      if (rect.width > 0) {
+        beforeInner.style.width = `${rect.width}px`;
+      }
+    };
+
+    const updateSlider = (clientX: number) => {
+      const rect = slider.getBoundingClientRect();
+      if (rect.width <= 0) return;
+      let position = ((clientX - rect.left) / rect.width) * 100;
+
+      if (position < 0) position = 0;
+      if (position > 100) position = 100;
+
+      beforeLayer.style.width = `${position}%`;
+      handle.style.left = `${position}%`;
+    };
+
+    const onMouseDown = () => {
+      isDragging = true;
+    };
+
+    const onMouseUp = () => {
+      isDragging = false;
+    };
+
+    const onMouseMove = (e: MouseEvent) => {
+      if (!isDragging) return;
+      updateSlider(e.clientX);
+    };
+
+    const onTouchStart = () => {
+      isDragging = true;
+    };
+
+    const onTouchEnd = () => {
+      isDragging = false;
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (!isDragging) return;
+      if (e.touches && e.touches.length > 0) {
+        updateSlider(e.touches[0].clientX);
+      }
+    };
+
+    syncInnerWidth();
+    const ro = new ResizeObserver(syncInnerWidth);
+    ro.observe(slider);
+
+    window.addEventListener("resize", syncInnerWidth);
+    handle.addEventListener("mousedown", onMouseDown);
+    window.addEventListener("mouseup", onMouseUp);
+    window.addEventListener("mousemove", onMouseMove);
+    handle.addEventListener("touchstart", onTouchStart, { passive: true });
+    window.addEventListener("touchend", onTouchEnd);
+    window.addEventListener("touchmove", onTouchMove, { passive: true });
+
+    return () => {
+      isDragging = false;
+      ro.disconnect();
+      window.removeEventListener("resize", syncInnerWidth);
+      handle.removeEventListener("mousedown", onMouseDown);
+      window.removeEventListener("mouseup", onMouseUp);
+      window.removeEventListener("mousemove", onMouseMove);
+      handle.removeEventListener("touchstart", onTouchStart);
+      window.removeEventListener("touchend", onTouchEnd);
+      window.removeEventListener("touchmove", onTouchMove);
+    };
+  }
+
+  function initAllBeforeAfterSliders() {
+    cleanupBeforeAfterSliders();
+    const sliders = document.querySelectorAll<HTMLElement>(
+      "[data-before-after]",
+    );
+    sliders.forEach((slider) => {
+      beforeAfterCleanups.push(initBeforeAfterInstance(slider));
+    });
+  }
+
+  document.addEventListener("astro:page-load", initAllBeforeAfterSliders);
+  document.addEventListener("astro:before-swap", cleanupBeforeAfterSliders);
+</script>
+
+<style lang="scss">
+  @use "../styles/variables" as vars;
+
+  .before-after-wrapper {
+    width: 100%;
+    margin: 0;
+  }
+
+  .comparison-slider {
+    position: relative;
+    width: 100%;
+
+    // Removed rigid height properties. Let aspect ratio define the box framework naturally
+    aspect-ratio: 1535 / 955;
+
+    margin: 0 auto;
+    overflow: hidden;
+    user-select: none;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    border-radius: 4px;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.05);
+  }
+
+  .comparison-captions {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 1rem;
+    margin-top: 0.65rem;
+    font-size: 0.875rem;
+    font-weight: 300;
+    letter-spacing: 0.04em;
+    color: vars.$color-muted;
+
+    .caption-left {
+      text-align: left;
+    }
+
+    .caption-right {
+      text-align: right;
+      margin-left: auto;
+    }
+  }
+
+  .image-layer {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+
+  .image-after {
+    z-index: 1;
+  }
+
+  .image-before {
+    z-index: 2;
+    width: 50%;
+    overflow: hidden;
+    height: 100%;
+
+    .before-image-inner {
+      position: absolute;
+      top: 0;
+      left: 0;
+      height: 100%;
+    }
+  }
+
+  :global(.slider__img) {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transform: translate3d(0, 0, 0);
+    backface-visibility: hidden;
+  }
+
+  .slider-handle {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 50%;
+    width: 2px;
+    z-index: 3;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    transform: translateX(-50%);
+    cursor: ew-resize;
+
+    .handle-line {
+      flex-grow: 1;
+      width: 2px;
+      background-color: #ffffff;
+      box-shadow: 0 0 4px rgba(0, 0, 0, 0.4);
+    }
+
+    .handle-button {
+      width: 40px;
+      height: 40px;
+      background-color: #ffffff;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #1a1a1a;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+      margin: 12px 0;
+      transition: transform 0.2s ease;
+
+      svg {
+        width: 18px;
+        height: 18px;
+        pointer-events: none;
+      }
+    }
+
+    &:hover .handle-button {
+      transform: scale(1.1);
+    }
+  }
+</style>
