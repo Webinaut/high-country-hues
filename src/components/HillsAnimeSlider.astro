@@ -18,22 +18,20 @@ const {
 <section class="hills-perspective-section" data-hills-perspective={perspective}>
   <div class="hills-perspective-container">
     <div class="hills-slider" data-hills-slider>
-      {
-        slides.length > 0 ? (
-          slides.map((imgSrc, index) => (
-            <Image
-              src={imgSrc}
-              alt={`Hills ${perspective} slide ${index + 1}`}
-              width={1535}
-              height={955}
-              class="hills-slider__slide"
-              loading={index === 0 ? "eager" : "lazy"}
-            />
-          ))
-        ) : (
-          <p class="hills-slider-fallback">{emptyMessage}</p>
-        )
-      }
+      {slides.length > 0 ? (
+        slides.map((imgSrc, index) => (
+          <Image
+            src={imgSrc}
+            alt={`Hills ${perspective} slide ${index + 1}`}
+            width={1535}
+            height={955}
+            class="hills-slider__slide"
+            loading={index === 0 ? "eager" : "lazy"}
+          />
+        ))
+      ) : (
+        <p class="hills-slider-fallback">{emptyMessage}</p>
+      )}
     </div>
   </div>
 </section>
@@ -44,7 +42,7 @@ const {
 
   .hills-perspective-section {
     width: 100%;
-    padding: 4rem 1rem 6rem 1rem;
+    padding: 2rem;
     margin-top: 1rem;
     display: flex;
     align-items: center;
@@ -109,11 +107,15 @@ const {
   function initHillsSliders() {
     cleanupHillsSliders();
 
-    const sliders = document.querySelectorAll<HTMLElement>("[data-hills-slider]");
+    const sliders = document.querySelectorAll<HTMLElement>(
+      "[data-hills-slider]",
+    );
     if (sliders.length === 0) return;
 
     sliders.forEach((sliderEl) => {
-      const slides = sliderEl.querySelectorAll<HTMLElement>(".hills-slider__slide");
+      const slides = sliderEl.querySelectorAll<HTMLElement>(
+        ".hills-slider__slide",
+      );
       if (slides.length === 0) return;
 
       const anim = animate(slides, {
