@@ -1,6 +1,7 @@
 ---
 // src/components/Header.astro
-import hchLogo from "../assets/HCH Logo 3.svg?raw";
+import Logo from "./Logo.astro";
+// import hchLogo from "../assets/HCH Logo 3.svg?raw";
 import { Image } from "astro:assets";
 
 import thumbMountains from "../assets/homeimages/MKS00249.jpg";
@@ -36,9 +37,7 @@ const menuLinks = [
 <header class="site-header" id="site-header">
   <div class="header-inner">
     <div class="logo-box">
-      <a href="/" aria-label="Home" class="logo-link">
-        <Fragment set:html={hchLogo} />
-      </a>
+      <Logo class="header-logo" />
     </div>
 
     <!-- Desktop Navigation -->
@@ -236,7 +235,6 @@ const menuLinks = [
         }
 
         .logo-box {
-          // Perfectly centers logo vertically within the 60px header row
           grid-row: 1 / 2;
           align-self: center;
           transform: scale(0.35) translate3d(0, 0, 0);
@@ -303,14 +301,17 @@ const menuLinks = [
     transition: transform 0.3s cubic-bezier(0.25, 1, 0.5, 1);
     z-index: 2;
 
-    .logo-link {
-      display: inline-block;
+    .logo-link,
+    .header-logo {
+      display: block;
       width: 100%;
-      svg {
-        display: block;
-        width: 100%;
-        height: auto;
-      }
+      line-height: 0;
+    }
+
+    svg {
+      display: block;
+      width: 100%;
+      height: auto;
     }
   }
 
@@ -318,6 +319,8 @@ const menuLinks = [
     grid-column: 6 / 13;
     grid-row: 1 / 2;
     align-self: start;
+    line-height: 1;
+    transform: translateY(-2px); // Optical nudge to match the SVG's top edge
     transition: transform 0.3s cubic-bezier(0.25, 1, 0.5, 1);
   }
 
@@ -335,6 +338,7 @@ const menuLinks = [
   .nav-list {
     display: grid;
     grid-template-columns: repeat(5, 1fr);
+    align-items: start;
     list-style: none;
     width: 100%;
     padding: 0;
@@ -353,12 +357,14 @@ const menuLinks = [
   .nav-link {
     position: relative;
     display: inline-flex;
-    align-items: center;
+    align-items: flex-start;
     font-size: 0.85rem;
     font-weight: 300;
+    line-height: 1;
     text-transform: capitalize;
     color: vars.$color-text;
     text-decoration: none;
+    padding-top: 0;
     padding-bottom: 0.6rem;
 
     .dot-icon {

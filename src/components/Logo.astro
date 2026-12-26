@@ -1,0 +1,53 @@
+---
+// src/components/Logo.astro
+import LogoSvg from "../assets/HCH Logo 4.svg";
+
+interface Props {
+  href?: string;
+  label?: string;
+  class?: string;
+}
+
+const {
+  href = "/",
+  label = "High Country Hues — Home",
+  class: className = "",
+} = Astro.props;
+---
+
+<a href={href} class:list={["logo-link", className]} aria-label={label}>
+  <LogoSvg class="logo-svg" aria-hidden="true" />
+</a>
+
+<style lang="scss">
+  @use "../styles/variables" as vars;
+
+  .logo-link {
+    display: inline-flex;
+    align-items: center;
+    line-height: 0;
+    margin: 0;
+    padding: 0;
+    color: vars.$color-text;
+    text-decoration: none;
+    flex-shrink: 0;
+    transition: opacity 0.2s ease;
+
+    &:hover,
+    &:focus-visible {
+      opacity: 0.85;
+    }
+  }
+
+  .logo-svg {
+    display: block;
+    flex: 0 0 auto;
+    height: 5.5rem;
+    width: calc(5.5rem * (1979 / 463));
+
+    @media (max-width: 767px) {
+      height: 3.5rem;
+      width: calc(3.5rem * (1979 / 463));
+    }
+  }
+</style>
