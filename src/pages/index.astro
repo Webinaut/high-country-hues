@@ -4,6 +4,7 @@ import Layout from "../layouts/Layout.astro";
 import Header from "../components/Header.astro";
 import Footer from "../components/Footer.astro";
 import BeforeAfter from "../components/BeforeAfter.astro";
+import ScrollRail from "../components/ScrollRail.astro";
 
 import img1 from "../assets/mountains/20261108_mountains_MKS00003.jpg";
 import img2 from "../assets/mountains/20261220_mountains_MKS00002.jpg";
@@ -36,6 +37,11 @@ function formatSeasonDateLabel(
   <Header activePage="home" slot="header" />
 
   <div class="comparison-page-container">
+    <ScrollRail
+      label="Page scroll progress"
+      surfaceColor="#ffffff"
+      accentColor="#1f2933"
+    />
     <div class="slider-wrapper">
       <h2>Mountains and Lake View</h2>
       <BeforeAfter

@@ -6,6 +6,7 @@ import Layout from "../layouts/Layout.astro";
 import Header from "../components/Header.astro";
 import Footer from "../components/Footer.astro";
 import FloraShatter from "../components/FloraShatter.astro";
+import ScrollRail from "../components/ScrollRail.astro";
 
 const pageDesc =
   "Plants, flowers, foliage, birds and animals - mutating with the changing seasons.";
@@ -58,6 +59,12 @@ const plantImages = await getCategoryUrls("plants");
   <Header activePage="flora" description={pageDesc} slot="header" />
 
   <main class="flora-page-section">
+    <!-- Inside your Flora page layout -->
+    <ScrollRail
+      label="Flora and Fauna scroll progress"
+      surfaceColor="#3b6978"
+      accentColor="#ffffff"
+    />
     <div class="flora-page-grid">
       <FloraShatter imageUrls={birdImages} title="birds" align="right" />
       <FloraShatter imageUrls={flowerImages} title="flowers" align="left" />

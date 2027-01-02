@@ -72,12 +72,12 @@ const totalCount = imageUrls.length || 1;
   let cleanupHandlers: Array<() => void> = [];
   let hasRunInitialLoad = false;
 
-  function cleanupFloraCyclers() {
+  function cleanupFloraCyclers(): void {
     cleanupHandlers.forEach((cleanup) => cleanup());
     cleanupHandlers = [];
   }
 
-  function initAllFloraCyclers() {
+  function initAllFloraCyclers(): void {
     cleanupFloraCyclers();
 
     const instances = document.querySelectorAll<HTMLElement>(
@@ -89,6 +89,7 @@ const totalCount = imageUrls.length || 1;
     const MAX_WARNS_PER_TYPE = 5;
     const SHATTER_GAP_WARN_MS = 55;
     const INITIAL_STAGGER_MS = 120;
+    const DECODE_TIMEOUT_MS = 1500;
 
     instances.forEach((instanceEl, instanceIdx) => {
       const container = instanceEl.querySelector<HTMLElement>(
@@ -125,6 +126,7 @@ const totalCount = imageUrls.length || 1;
       let gridHeight = 0;
       let sourceDirty = true;
       let isAnimating = false;
+      let isPreparingBurst = false;
       let rafId: number | null = null;
       let initRafId: number | null = null;
       let initStaggerTimer: number | null = null;
@@ -154,7 +156,7 @@ const totalCount = imageUrls.length || 1;
         kind: "settle" | "gap",
         label: string,
         payload: Record<string, unknown>,
-      ) {
+      ): void {
         const now = performance.now();
         if (kind === "settle") {
           if (
@@ -187,7 +189,58 @@ const totalCount = imageUrls.length || 1;
       const activeImage = new window.Image();
       activeImage.decoding = "async";
 
-      function showSettledSlide(src: string) {
+      async function ensureImageReady(
+        src: string,
+        timeoutMs = DECODE_TIMEOUT_MS,
+      ): Promise<HTMLImageElement | null> {
+        if (!src || isDisposed) return null;
+
+        let img = preloadedImages.get(src);
+        if (!img) {
+          img = new window.Image();
+          img.decoding = "async";
+          img.src = src;
+          preloadedImages.set(src, img);
+        }
+
+        if (!img.complete) {
+          await new Promise<void>((resolve) => {
+            const target = img!;
+            let timerId: number | null = null;
+            const done = () => {
+              if (timerId !== null) {
+                window.clearTimeout(timerId);
+                timerId = null;
+              }
+              target.removeEventListener("load", done);
+              target.removeEventListener("error", done);
+              resolve();
+            };
+            target.addEventListener("load", done, { once: true });
+            target.addEventListener("error", done, { once: true });
+            timerId = window.setTimeout(done, timeoutMs);
+          });
+        }
+
+        if (isDisposed || img.naturalWidth === 0) return null;
+
+        if (typeof img.decode === "function") {
+          try {
+            await Promise.race([
+              img.decode(),
+              new Promise<void>((resolve) =>
+                window.setTimeout(resolve, timeoutMs),
+              ),
+            ]);
+          } catch {
+            // Ignore decode interruptions during rapid cycling or navigation
+          }
+        }
+
+        return isDisposed ? null : img;
+      }
+
+      function showSettledSlide(src: string): void {
         if (isDisposed || !src) return;
         targetBgImg.decoding = "async";
         if (targetBgImg.src !== src) {
@@ -198,23 +251,12 @@ const totalCount = imageUrls.length || 1;
         targetCtx.clearRect(0, 0, targetCanvas.width, targetCanvas.height);
       }
 
-      function queueBackgroundDecode(src: string) {
+      function queueBackgroundDecode(src: string): void {
         if (isDisposed || !src) return;
-        let preloader = preloadedImages.get(src);
-        if (!preloader) {
-          preloader = new window.Image();
-          preloader.decoding = "async";
-          preloader.src = src;
-          preloadedImages.set(src, preloader);
-        }
-        if (typeof preloader.decode === "function") {
-          void preloader.decode().catch(() => {
-            // Ignore decode interruptions during rapid cycling or navigation
-          });
-        }
+        void ensureImageReady(src);
       }
 
-      function scheduleBackgroundDecode(src: string, delayMs = 220) {
+      function scheduleBackgroundDecode(src: string, delayMs = 220): void {
         if (bgDecodeTimer !== null) {
           window.clearTimeout(bgDecodeTimer);
           bgDecodeTimer = null;
@@ -232,7 +274,7 @@ const totalCount = imageUrls.length || 1;
         target: HTMLCanvasElement,
         w: number,
         h: number,
-      ) {
+      ): void {
         if (target.width !== w) {
           target.width = w;
         }
@@ -245,7 +287,7 @@ const totalCount = imageUrls.length || 1;
         image: HTMLImageElement,
         cWidth: number,
         cHeight: number,
-      ) {
+      ): void {
         if (
           !sourceCtx ||
           !image.naturalWidth ||
@@ -255,6 +297,7 @@ const totalCount = imageUrls.length || 1;
         ) {
           return;
         }
+        const tBake = performance.now();
         setCanvasSizeIfNeeded(sourceCanvas, cWidth, cHeight);
         sourceCtx.clearRect(0, 0, cWidth, cHeight);
 
@@ -278,23 +321,11 @@ const totalCount = imageUrls.length || 1;
         }
 
         sourceCtx.drawImage(image, offsetX, offsetY, renderWidth, renderHeight);
+        lastBakeMs = performance.now() - tBake;
         sourceDirty = false;
       }
 
-      function ensureSourceBaked(cWidth: number, cHeight: number) {
-        if (
-          !sourceDirty &&
-          sourceCanvas.width === cWidth &&
-          sourceCanvas.height === cHeight &&
-          sourceCanvas.width > 0 &&
-          sourceCanvas.height > 0
-        ) {
-          return;
-        }
-        bakeSourceCanvas(activeImage, cWidth, cHeight);
-      }
-
-      function generateGridPoints() {
+      function generateGridPoints(): void {
         flatCoords = [];
         const w = targetCanvas.width;
         const h = targetCanvas.height;
@@ -307,10 +338,7 @@ const totalCount = imageUrls.length || 1;
         gridWidth = w;
         gridHeight = h;
 
-        flatCoords.push(0, 0);
-        flatCoords.push(w, 0);
-        flatCoords.push(w, h);
-        flatCoords.push(0, h);
+        flatCoords.push(0, 0, w, 0, w, h, 0, h);
 
         const rows = 9;
         const cols = 13;
@@ -323,7 +351,7 @@ const totalCount = imageUrls.length || 1;
         }
       }
 
-      function ensureGridPoints() {
+      function ensureGridPoints(): void {
         const w = targetCanvas.width;
         const h = targetCanvas.height;
         if (!w || !h) return;
@@ -332,7 +360,10 @@ const totalCount = imageUrls.length || 1;
         }
       }
 
-      function setupCanvas(forceRegenerate = false, regenerateGrid = false) {
+      function setupCanvas(
+        forceRegenerate = false,
+        regenerateGrid = false,
+      ): void {
         if (isDisposed) return;
         const cWidth = container!.clientWidth;
         const cHeight = container!.clientHeight;
@@ -377,22 +408,21 @@ const totalCount = imageUrls.length || 1;
         }
       }
 
-      async function paintLoadedImage(token: number, callback?: () => void) {
+      async function paintLoadedImage(
+        token: number,
+        callback?: () => void,
+      ): Promise<void> {
         if (isDisposed || token !== slideLoadToken) return;
         sourceDirty = true;
         const t0 = performance.now();
-        let decodeMs = 0;
 
-        if (typeof activeImage.decode === "function") {
-          try {
-            await activeImage.decode();
-          } catch {
-            // Fall through if decode is interrupted or unsupported
-          }
-        }
-        decodeMs = performance.now() - t0;
+        const ready = await ensureImageReady(imageSources[currentIndex]);
         if (isDisposed || token !== slideLoadToken) return;
+        if (ready) {
+          activeImage.src = ready.src;
+        }
 
+        const decodeMs = performance.now() - t0;
         const tSetup = performance.now();
         setupCanvas(true, false);
         showSettledSlide(imageSources[currentIndex]);
@@ -420,37 +450,23 @@ const totalCount = imageUrls.length || 1;
         if (callback && token === slideLoadToken) callback();
       }
 
-      function loadCurrentSlide(callback?: () => void) {
+      function loadCurrentSlide(callback?: () => void): void {
         if (isDisposed) return;
         const token = ++slideLoadToken;
-        let handled = false;
         sourceDirty = true;
-        const targetSrc = imageSources[currentIndex];
-
-        const triggerOnce = () => {
-          if (handled || isDisposed || token !== slideLoadToken) return;
-          handled = true;
-          activeImage.onload = null;
-          void paintLoadedImage(token, callback);
-        };
-
-        activeImage.onload = triggerOnce;
-        activeImage.src = targetSrc;
-
-        if (activeImage.complete && activeImage.naturalWidth > 0) {
-          triggerOnce();
-        }
+        void paintLoadedImage(token, callback);
       }
 
-      function runInitialSlideLoad() {
+      function runInitialSlideLoad(): void {
         if (isDisposed) return;
         initRafId = requestAnimationFrame(() => {
           initRafId = requestAnimationFrame(() => {
             if (isDisposed) return;
             loadCurrentSlide(() => {
               if (imageSources.length > 1) {
+                const nextIndex = (currentIndex + 1) % imageSources.length;
                 scheduleBackgroundDecode(
-                  imageSources[1],
+                  imageSources[nextIndex],
                   220 + instanceIdx * INITIAL_STAGGER_MS,
                 );
               }
@@ -459,7 +475,7 @@ const totalCount = imageUrls.length || 1;
         });
       }
 
-      function beginInitialLoadIfNeeded() {
+      function beginInitialLoadIfNeeded(): void {
         if (isDisposed || hasStartedInitialLoad) return;
         hasStartedInitialLoad = true;
         const staggerDelay = instanceIdx * INITIAL_STAGGER_MS;
@@ -475,7 +491,7 @@ const totalCount = imageUrls.length || 1;
         }, staggerDelay);
       }
 
-      const resizeHandler = () => {
+      const resizeHandler = (): void => {
         if (!isAnimating && !isDisposed && hasSettledInitialLayout) {
           setupCanvas(false, true);
         }
@@ -512,12 +528,13 @@ const totalCount = imageUrls.length || 1;
       });
       ro.observe(container);
 
-      function renderFrame(timestamp: number) {
+      function renderFrame(timestamp: number): void {
         if (isDisposed || isPausedOffscreen) {
           rafId = null;
           return;
         }
 
+        const tPaint = performance.now();
         let step = 1;
         if (lastFrameTimestamp !== null) {
           const deltaMs = timestamp - lastFrameTimestamp;
@@ -588,6 +605,8 @@ const totalCount = imageUrls.length || 1;
           }
         }
 
+        lastPaintMs = performance.now() - tPaint;
+
         if (activeShards > 0) {
           rafId = requestAnimationFrame(renderFrame);
         } else {
@@ -596,8 +615,9 @@ const totalCount = imageUrls.length || 1;
           burstStartTimestamp = null;
           activeShardsCache = [];
           currentIndex = (currentIndex + 1) % imageSources.length;
-          if (counterSpan)
+          if (counterSpan) {
             counterSpan.textContent = (currentIndex + 1).toString();
+          }
 
           loadCurrentSlide(() => {
             const nextBgIndex = (currentIndex + 1) % imageSources.length;
@@ -607,103 +627,117 @@ const totalCount = imageUrls.length || 1;
         }
       }
 
-      function executeShatterBurst() {
-        if (isAnimating || isDisposed || imageSources.length < 2) return;
-
-        if (!hasStartedInitialLoad) {
-          hasStartedInitialLoad = true;
-          if (initStaggerTimer !== null) {
-            window.clearTimeout(initStaggerTimer);
-            initStaggerTimer = null;
-          }
-          runInitialSlideLoad();
-        }
-
-        if (!activeImage.complete || activeImage.naturalWidth === 0) {
-          loadCurrentSlide(() => executeShatterBurst());
+      async function executeShatterBurst(): Promise<void> {
+        if (
+          isAnimating ||
+          isPreparingBurst ||
+          isDisposed ||
+          imageSources.length < 2
+        ) {
           return;
         }
 
-        ensureGridPoints();
-        if (flatCoords.length < 8) {
-          setupCanvas(true, true);
-        }
-        if (flatCoords.length < 8) return;
+        isPreparingBurst = true;
+        try {
+          const currentSrc = imageSources[currentIndex];
+          const nextSlideIndex = (currentIndex + 1) % imageSources.length;
+          const nextSlideSrc = imageSources[nextSlideIndex];
 
-        ensureSourceBaked(targetCanvas.width, targetCanvas.height);
+          const [readyCurrent, readyNext] = await Promise.all([
+            ensureImageReady(currentSrc),
+            ensureImageReady(nextSlideSrc),
+          ]);
 
-        const nextSlideIndex = (currentIndex + 1) % imageSources.length;
-        const nextSlideSrc = imageSources[nextSlideIndex];
-        const cachedNext = nextSlideSrc
-          ? preloadedImages.get(nextSlideSrc)
-          : undefined;
-        if (
-          nextSlideSrc &&
-          targetBgImg.src !== nextSlideSrc &&
-          cachedNext &&
-          cachedNext.complete &&
-          cachedNext.naturalWidth > 0
-        ) {
-          targetBgImg.src = nextSlideSrc;
-        }
+          if (isDisposed || !readyCurrent) return;
 
-        targetCanvas.style.transition = "none";
-        targetCanvas.style.opacity = "1";
+          activeImage.src = readyCurrent.src;
 
-        isAnimating = true;
-        elapsedBeforePause = 0;
-        lastFrameTimestamp = null;
-        burstStartTimestamp = performance.now();
+          if (readyNext && targetBgImg.src !== readyNext.src) {
+            targetBgImg.src = readyNext.src;
+            if (typeof targetBgImg.decode === "function") {
+              await Promise.race([
+                targetBgImg.decode(),
+                new Promise<void>((resolve) =>
+                  window.setTimeout(resolve, DECODE_TIMEOUT_MS),
+                ),
+              ]).catch(() => {});
+            }
+          }
 
-        const delaunay = new Delaunator(flatCoords);
-        const triangleIndices = delaunay.triangles;
-        const shards: Shard[] = [];
+          if (isDisposed) return;
 
-        for (let i = 0; i < triangleIndices.length; i += 3) {
-          const i0 = triangleIndices[i] * 2;
-          const i1 = triangleIndices[i + 1] * 2;
-          const i2 = triangleIndices[i + 2] * 2;
+          ensureGridPoints();
+          if (flatCoords.length < 8) {
+            setupCanvas(true, true);
+          }
+          if (flatCoords.length < 8) return;
 
-          const p0x = flatCoords[i0];
-          const p0y = flatCoords[i0 + 1];
-          const p1x = flatCoords[i1];
-          const p1y = flatCoords[i1 + 1];
-          const p2x = flatCoords[i2];
-          const p2y = flatCoords[i2 + 1];
+          bakeSourceCanvas(
+            readyCurrent,
+            targetCanvas.width,
+            targetCanvas.height,
+          );
 
-          const centerX = (p0x + p1x + p2x) / 3;
-          const centerY = (p0y + p1y + p2y) / 3;
+          targetCanvas.style.transition = "none";
+          targetCanvas.style.opacity = "1";
 
-          const vectorX = centerX - targetCanvas.width / 2;
-          const vectorY = centerY - targetCanvas.height / 2;
-          const distance =
-            Math.sqrt(vectorX * vectorX + vectorY * vectorY) || 1;
+          isAnimating = true;
+          elapsedBeforePause = 0;
+          lastFrameTimestamp = null;
+          burstStartTimestamp = performance.now();
 
-          shards.push({
-            p0x,
-            p0y,
-            p1x,
-            p1y,
-            p2x,
-            p2y,
-            cx: centerX,
-            cy: centerY,
-            vx: (vectorX / distance) * (Math.random() * 4 + 3),
-            vy: (vectorY / distance) * (Math.random() * 4 + 3),
-            tx: 0,
-            ty: 0,
-            rotate: 0,
-            rotateSpeed: (Math.random() - 0.5) * 0.04,
-            scale: 1,
-            opacity: 1,
-            delay: distance * 0.4,
-          });
-        }
+          const delaunay = new Delaunator(flatCoords);
+          const triangleIndices = delaunay.triangles;
+          const shards: Shard[] = [];
 
-        activeShardsCache = shards;
+          for (let i = 0; i < triangleIndices.length; i += 3) {
+            const i0 = triangleIndices[i] * 2;
+            const i1 = triangleIndices[i + 1] * 2;
+            const i2 = triangleIndices[i + 2] * 2;
 
-        if (!isPausedOffscreen) {
-          rafId = requestAnimationFrame(renderFrame);
+            const p0x = flatCoords[i0];
+            const p0y = flatCoords[i0 + 1];
+            const p1x = flatCoords[i1];
+            const p1y = flatCoords[i1 + 1];
+            const p2x = flatCoords[i2];
+            const p2y = flatCoords[i2 + 1];
+
+            const centerX = (p0x + p1x + p2x) / 3;
+            const centerY = (p0y + p1y + p2y) / 3;
+
+            const vectorX = centerX - targetCanvas.width / 2;
+            const vectorY = centerY - targetCanvas.height / 2;
+            const distance =
+              Math.sqrt(vectorX * vectorX + vectorY * vectorY) || 1;
+
+            shards.push({
+              p0x,
+              p0y,
+              p1x,
+              p1y,
+              p2x,
+              p2y,
+              cx: centerX,
+              cy: centerY,
+              vx: (vectorX / distance) * (Math.random() * 4 + 3),
+              vy: (vectorY / distance) * (Math.random() * 4 + 3),
+              tx: 0,
+              ty: 0,
+              rotate: 0,
+              rotateSpeed: (Math.random() - 0.5) * 0.04,
+              scale: 1,
+              opacity: 1,
+              delay: distance * 0.4,
+            });
+          }
+
+          activeShardsCache = shards;
+
+          if (!isPausedOffscreen) {
+            rafId = requestAnimationFrame(renderFrame);
+          }
+        } finally {
+          isPreparingBurst = false;
         }
       }
 
@@ -729,7 +763,9 @@ const totalCount = imageUrls.length || 1;
 
               if (!hasStartedInitialLoad) {
                 beginInitialLoadIfNeeded();
-                return;
+              } else if (imageSources.length > 1) {
+                const nextIndex = (currentIndex + 1) % imageSources.length;
+                scheduleBackgroundDecode(imageSources[nextIndex], 80);
               }
 
               if (
@@ -754,12 +790,17 @@ const totalCount = imageUrls.length || 1;
 
       visibilityObserver.observe(instanceEl);
 
-      container.addEventListener("click", executeShatterBurst);
+      const handleContainerClick = (): void => {
+        void executeShatterBurst();
+      };
+
+      container.addEventListener("click", handleContainerClick);
 
       cleanupHandlers.push(() => {
         isDisposed = true;
         slideLoadToken++;
         isAnimating = false;
+        isPreparingBurst = false;
         isPausedOffscreen = false;
         hasStartedInitialLoad = false;
         sourceDirty = true;
@@ -797,12 +838,12 @@ const totalCount = imageUrls.length || 1;
           rafId = null;
         }
         window.removeEventListener("resize", resizeHandler);
-        container.removeEventListener("click", executeShatterBurst);
+        container.removeEventListener("click", handleContainerClick);
       });
     });
   }
 
-  function runInitialFloraInit() {
+  function runInitialFloraInit(): void {
     if (hasRunInitialLoad) return;
     hasRunInitialLoad = true;
     initAllFloraCyclers();
@@ -835,7 +876,6 @@ const totalCount = imageUrls.length || 1;
     grid-column: 1 / 13;
     display: flex;
     flex-direction: column;
-    // gap: 1.5rem;
     margin: 0 6rem;
 
     &--full {
@@ -847,7 +887,6 @@ const totalCount = imageUrls.length || 1;
         display: grid;
         grid-template-columns: 1fr 240px;
         align-items: flex-start;
-        // gap: 1.5rem;
 
         .shatter-gallery-box {
           order: 1;
@@ -866,7 +905,6 @@ const totalCount = imageUrls.length || 1;
         display: grid;
         grid-template-columns: 240px 1fr;
         align-items: flex-start;
-        // gap: 1.5rem;
 
         .flora-meta-box {
           order: 1;
@@ -888,7 +926,6 @@ const totalCount = imageUrls.length || 1;
     user-select: none;
     cursor: pointer;
     overflow: hidden;
-    // border-radius: 4px;
     background-color: vars.$color-surface;
     box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25);
   }
@@ -920,7 +957,6 @@ const totalCount = imageUrls.length || 1;
     background-color: vars.$color-white;
     color: vars.$color-text;
     padding: 0.9rem 1.1rem;
-    // border-radius: 4px;
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
 
     .flora-title {
@@ -944,7 +980,6 @@ const totalCount = imageUrls.length || 1;
     .flora-card {
       display: flex;
       flex-direction: column;
-      // gap: 1rem;
       width: 100%;
       margin: 0;
 

@@ -27,11 +27,7 @@ const galleryRows: GalleryRow[] = [
     id: "bruges",
     align: "full",
     photos: [
-      {
-        file: "bruges/carriage.jpg",
-        alt: "Carriage",
-        width: "40%",
-      },
+      { file: "bruges/carriage.jpg", alt: "Carriage", width: "40%" },
       {
         file: "bruges/swans.jpg",
         alt: "Swans",
@@ -39,11 +35,7 @@ const galleryRows: GalleryRow[] = [
         captiontitle: "Belgium-Bruges",
         captiontext: "Carriage · Swans · Canal",
       },
-      {
-        file: "bruges/canal.jpg",
-        alt: "Canal",
-        width: "33%",
-      },
+      { file: "bruges/canal.jpg", alt: "Canal", width: "33%" },
     ],
   },
   {
@@ -68,11 +60,7 @@ const galleryRows: GalleryRow[] = [
     id: "fiji",
     align: "full",
     photos: [
-      {
-        file: "fiji/orchid.jpg",
-        alt: "Orchid",
-        width: "30%",
-      },
+      { file: "fiji/orchid.jpg", alt: "Orchid", width: "30%" },
       {
         file: "fiji/southseaisland.jpg",
         alt: "South Sea Island",
@@ -81,22 +69,14 @@ const galleryRows: GalleryRow[] = [
         captiontext:
           "Garden of the Sleeping Giant · South Sea Island · Tropical Fish",
       },
-      {
-        file: "fiji/fish.jpg",
-        alt: "Tropical Fish",
-        width: "30%",
-      },
+      { file: "fiji/fish.jpg", alt: "Tropical Fish", width: "30%" },
     ],
   },
   {
     id: "mauritius-1",
     align: "right",
     photos: [
-      {
-        file: "mauritius/sunset.jpg",
-        alt: "Sunset",
-        width: "46%",
-      },
+      { file: "mauritius/sunset.jpg", alt: "Sunset", width: "46%" },
       {
         file: "mauritius/cannonier.jpg",
         alt: "Cannonier",
@@ -151,11 +131,7 @@ const galleryRows: GalleryRow[] = [
     id: "portugal-1",
     align: "full",
     photos: [
-      {
-        file: "portugal/douro.jpg",
-        alt: "Douro",
-        width: "40%",
-      },
+      { file: "portugal/douro.jpg", alt: "Douro", width: "40%" },
       {
         file: "portugal/porto.jpg",
         alt: "Porto",
@@ -163,22 +139,14 @@ const galleryRows: GalleryRow[] = [
         captiontitle: "Portugal",
         captiontext: "Douro · Porto · Almada",
       },
-      {
-        file: "portugal/almada.jpg",
-        alt: "Almada",
-        width: "36%",
-      },
+      { file: "portugal/almada.jpg", alt: "Almada", width: "36%" },
     ],
   },
   {
     id: "scandinavia-1",
     align: "right",
     photos: [
-      {
-        file: "scandinavia/sigtuna.jpg",
-        alt: "Oslo-Sigtuna",
-        width: "50%",
-      },
+      { file: "scandinavia/sigtuna.jpg", alt: "Oslo-Sigtuna", width: "50%" },
       {
         file: "scandinavia/bergen.jpg",
         alt: "Bergen",
@@ -235,6 +203,24 @@ const resolvedRows: ResolvedRow[] = galleryRows
   })
   .filter((row) => row.photos.length > 0);
 
+function buildImageSizes(
+  cardWidth: string,
+  align: GalleryRow["align"],
+  photoCount: number,
+): string {
+  const parsed = Number.parseFloat(cardWidth);
+  const desktopVw =
+    Number.isFinite(parsed) && parsed > 0
+      ? Math.min(Math.max(Math.round(parsed), 15), 100)
+      : Math.round(100 / Math.max(photoCount, 1));
+
+  // Keep `align` in the signature for future inset/gutter adjustments;
+  // current desktop rows are edge-to-edge flex items matching `--card-width`.
+  void align;
+
+  return `(max-width: 767px) calc((100vw - 1.5rem) / 2), ${desktopVw}vw`;
+}
+
 let globalIndex = 0;
 ---
 
@@ -252,6 +238,13 @@ let globalIndex = 0;
             {row.photos.map((photo) => {
               const index = globalIndex++;
               const cardWidth = photo.width ?? defaultDesktopWidth;
+              const isAboveFold = index < 3;
+              const isHero = index === 0;
+              const sizes = buildImageSizes(
+                cardWidth,
+                row.align,
+                row.photos.length,
+              );
 
               return (
                 <article
@@ -262,10 +255,12 @@ let globalIndex = 0;
                     <Image
                       src={photo.metadata}
                       alt={photo.alt}
-                      width={photo.metadata.width}
-                      height={photo.metadata.height}
+                      widths={[480, 800, 1200, 1600]}
+                      sizes={sizes}
                       class="editorial-photo"
-                      loading={index < 3 ? "eager" : "lazy"}
+                      loading={isAboveFold ? "eager" : "lazy"}
+                      decoding={isHero ? "sync" : "async"}
+                      fetchpriority={isHero ? "high" : undefined}
                     />
                   </div>
 
